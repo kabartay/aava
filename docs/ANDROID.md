@@ -87,8 +87,8 @@ horizon was checked in a screenshot afterwards: no faceting.
 
 **These numbers are not tablet numbers.** A mid-range tablet GPU is somewhere
 between eight and fifteen times slower than this laptop, which puts 1.5 ms at
-12–23 ms, or 43–67 fps. That should be comfortable, but it is an estimate from a
-ratio and nothing more. The real measurement needs a real device.
+12–23 ms, or about 44–83 fps. That should be comfortable, but it is an estimate
+from a ratio and nothing more. The real measurement needs a real device.
 
 ## What a tablet actually runs out of
 

@@ -109,16 +109,16 @@ decision, not on work.
 
 ## Known debt
 
-- `main.gd` is about 4,500 lines and doing too much: the process loop, the save
+- `main.gd` is about 4,800 lines and doing too much: the process loop, the save
   format, and every handler. It was 1,096 when this entry was written and the
   handler count has grown several times since, which was the condition for
   splitting it.
-- `src/ui/hud.gd` is about 3,250 lines for the same reason — every on-screen
+- `src/ui/hud.gd` is about 3,700 lines for the same reason — every on-screen
   control, its layout, and its state, in one file.
-- `src/dev/ci_check.gd` is about 33,600 lines. This is the project's whole safety
-  net and every line of it earns its keep, but it is five times the length it was
-  when this entry first said it was too long — worth splitting by subject (world,
-  building, animals, networking).
+- `src/dev/ci_check.gd` is about 37,700 lines. This is the project's whole safety
+  net and every line of it earns its keep, but it is over five times the length
+  it was when this entry first said it was too long — worth splitting by subject
+  (world, building, animals, networking).
 - The capture tool duplicates a little of the game's own setup despite shared
   wiring. Each divergence has produced a screenshot of a game nobody plays.
 - Animals are `Dictionary` records rather than a typed class. This was written
