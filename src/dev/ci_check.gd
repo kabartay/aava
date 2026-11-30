@@ -667,6 +667,8 @@ func _initialize() -> void:
 	await _check_leaving_the_tree_waits_for_the_workers_and_coming_back_works_c15()
 	await _check_a_stale_chunk_bake_is_not_matched_to_a_newer_job_c15()
 	await _check_a_pause_drops_the_kick_hold_without_firing_it_c15()
+	_check_two_phones_paying_for_the_carousel_at_once_d05()
+	await _check_a_child_running_onto_a_tower_seat_stops_in_it_d05()
 	_check_bakes_are_waited_for_before_the_ground_changes_d10()
 	_check_the_engine_loop_is_the_same_every_launch_d10()
 	_check_wallet_refuses_negative_and_free_prices_d04()
@@ -12863,7 +12865,8 @@ func _check_the_drop_tower_climbs_and_falls() -> void:
 		var collider := child as CollisionShape3D
 		# The closed harnesses' own solids are switched off at the ground;
 		# what is left is the seats.
-		if collider == null or collider.disabled or not (collider.shape is BoxShape3D):
+		if collider == null or collider.disabled or not (collider.shape is BoxShape3D) \
+				or String(collider.name).begins_with("SeatBack"):
 			continue
 		seats += 1
 		var box := collider.shape as BoxShape3D
@@ -35231,7 +35234,7 @@ func _check_a_guest_boarding_sits_on_both_phones() -> void:
 	var saddle := gp.carousel.saddles()[3].origin
 	spots[1] = saddle
 	_expect(gp.carousel.free_to_board(), "the guest's carousel is free to board")
-	_expect(gp.carousel.board(saddle), "the guest boards it")
+	_expect(_guest_boards_the_carousel(pair, saddle, dt), "the guest boards it")
 	for _i in 30:
 		_ride_tick(pair, dt)
 	_expect(hp.carousel.has_rider() and hp.carousel.rider_horse() == gp.carousel.rider_horse(),
@@ -35400,7 +35403,7 @@ func _check_a_guest_who_leaves_mid_ride_is_put_down_safely() -> void:
 	(pair2["spots"] as Array[Vector3])[1] = gp2.carousel.saddles()[0].origin
 	for _i in 10:
 		_ride_tick(pair2, dt)
-	gp2.carousel.board(gp2.carousel.saddles()[0].origin)
+	_guest_boards_the_carousel(pair2, gp2.carousel.saddles()[0].origin, dt)
 	for _i in 20:
 		_ride_tick(pair2, dt)
 	_expect(hp2.carousel.has_rider(), "a guest is on the host's carousel")
@@ -37938,4 +37941,117 @@ func _check_the_engine_loop_is_the_same_every_launch_d10() -> void:
 	)
 	first.free()
 	second.free()
+
+## A guest asks the host's carousel and is put on only when the host says the
+## seat is theirs. Called each tick like the game does; true once boarded.
+func _guest_boards_the_carousel(pair: Dictionary, at: Vector3, dt: float) -> bool:
+	var gp: Park = pair["guest_park"]
+	for _i in int(3.0 / dt):
+		if gp.carousel.free_to_board() and gp.carousel.board(at):
+			return true
+		_ride_tick(pair, dt)
+	return false
+
+## Both children pay in the same instant. The host's boards at once; the guest's
+## ask arrives a moment later and is turned down. The guest was left riding a
+## go that was not theirs (their ticket spent, the host's carousel carrying
+## somebody else), so it must be told no, and keep the ticket to try again.
+func _check_two_phones_paying_for_the_carousel_at_once_d05() -> void:
+	print("two phones paying for the carousel at once lose no ticket")
+	var dt := 1.0 / 30.0
+	var pair := _ride_pair(0.05, 0.0)
+	var hp: Park = pair["host_park"]
+	var gp: Park = pair["guest_park"]
+	for _i in 30:
+		_ride_tick(pair, dt)
+	var at := gp.carousel.saddles()[2].origin
+	# The same tick: each game sees a free carousel and boards.
+	var host_boarded := hp.carousel.board(hp.carousel.saddles()[5].origin)
+	var guest_boarded := gp.carousel.board(at)
+	_expect(host_boarded, "the host's child is put on")
+	_expect(not guest_boarded, "the guest's child is not put on before the host has said yes")
+	var boarded_late := false
+	for _i in int(4.0 / dt):
+		if gp.carousel.free_to_board() and gp.carousel.board(at):
+			boarded_late = true
+		_ride_tick(pair, dt)
+	_expect(not boarded_late, "and is never put on a go that is the host's own")
+	_expect(not gp.carousel.has_rider(), "the guest's carousel carries nobody")
+	_expect(not gp.carousel.free_to_board(), "and says it is busy, so the ticket waits")
+	_expect(hp.carousel.rider_horse() == 5 and hp.carousel.sync_rider() == 5, "the host's child keeps the ride")
+	# When the host's go is over the guest's ticket is good.
+	for _i in int((Carousel.SYNC_LOOP + 4.0) / dt):
+		_ride_tick(pair, dt)
+	hp.carousel.step_off()
+	for _i in 30:
+		_ride_tick(pair, dt)
+	at = gp.carousel.saddles()[2].origin
+	_expect(_guest_boards_the_carousel(pair, at, dt), "once it is free the same ticket boards the guest")
+	for _i in 30:
+		_ride_tick(pair, dt)
+	_expect(hp.carousel.has_rider() and hp.carousel.sync_rider() == -1, "and the host's carousel carries the guest")
+	_expect(gp.carousel.rider_horse() == 2, "on the animal asked for")
+	# A guest who pays and walks off before the host answers is not carried.
+	gp.carousel.step_off()
+	for _i in 30:
+		_ride_tick(pair, dt)
+	_expect(not hp.carousel.has_rider(), "the guest getting off frees it")
+	gp.carousel.board(at)
+	for _i in int(3.0 / dt):
+		_ride_tick(pair, dt)
+	_expect(not hp.carousel.has_rider(), "nor does the host's carousel carry a seat for a guest who has walked away")
+	# The pair above uses peer id 2. A real phone's id is a random number up to
+	# two thousand million, which does not survive a float32 exactly.
+	var big := 1234567891
+	var sent := PackedFloat32Array([float(big)])
+	_expect(int(sent[0]) != big, "(a real peer id is rounded on the wire)")
+	gp.carousel.sync_self = big
+	gp.carousel._pending_horse = 3
+	gp.carousel._sync_answer(3, int(sent[0]))
+	_expect(gp.carousel._confirmed, "a guest with a real, large peer id still knows the seat the host gave it")
+	gp.carousel._confirmed = false
+	gp.carousel._rider = -1
+	_free_ride_pair(pair)
+
+
+## A child runs onto a drop-tower seat from the platform and must stop in it,
+## not carry on over the back and off the far side. The footing under a seat
+## was an axis-aligned square on a ring of seats turned every sixty degrees,
+## so most seats were only partly under their own cushion, and the seat's back
+## and post were drawn and not solid at all.
+func _check_a_child_running_onto_a_tower_seat_stops_in_it_d05() -> void:
+	print("a child running onto a tower seat stops in it")
+	var tower := DropTower.new(Vector3.ZERO)
+	get_root().add_child(tower)
+	await physics_frame
+	var space := get_root().get_world_3d().direct_space_state
+	var index := 0
+	for seat in tower.seats():
+		# Every corner of the cushion a child's body stands on has footing under it.
+		var bare := 0
+		for corner: Vector2 in [Vector2(-0.3, -0.3), Vector2(0.3, -0.3), Vector2(-0.3, 0.3), Vector2(0.3, 0.3), Vector2(0.0, 0.0)]:
+			var top := seat * Vector3(corner.x, 0.5, corner.y)
+			var query := PhysicsRayQueryParameters3D.create(top, top - Vector3(0.0, 1.0, 0.0))
+			var hit := space.intersect_ray(query)
+			if hit.is_empty() or absf((hit["position"] as Vector3).y - seat.origin.y) > 0.03:
+				bare += 1
+		_expect(bare == 0, "seat %d has footing under all of its cushion (%d bare spots)" % [index, bare])
+		# A runner coming in from the front, at chest height, is stopped by
+		# the seat's back before the far side of it. The seat faces its own -z.
+		var front := seat * Vector3(0.0, 0.9, -0.9)
+		var back := seat * Vector3(0.0, 0.9, 0.5)
+		_expect(_blocked(space, front, back), "seat %d has a back that stops a runner" % index)
+		index += 1
+	tower.queue_free()
+	# The ship's seats already had a solid back; this keeps them so.
+	var ship := PirateShip.new(Vector3(60.0, 0.0, 0.0))
+	get_root().add_child(ship)
+	await physics_frame
+	space = get_root().get_world_3d().direct_space_state
+	var stopped := 0
+	for seat in ship.seats():
+		if _blocked(space, seat * Vector3(0.0, 0.9, -0.9), seat * Vector3(0.0, 0.9, 0.5)):
+			stopped += 1
+	_expect(stopped == ship.seats().size(), "every ship seat has a back that stops a runner (%d)" % stopped)
+	ship.queue_free()
 

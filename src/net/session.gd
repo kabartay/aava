@@ -121,7 +121,7 @@ const MOVE_INTERVAL := 1.0 / 12.0
 ## the version of the messages. Godot numbers a node's messages by sorting
 ## their names, so two builds with different messages would run each other's
 ## wrong ones. Raised whenever a message is added, changed or removed.
-const PROTOCOL := 3
+const PROTOCOL := 4
 const HELLO_MAGIC := "AAVA"
 ## How long a phone is given to say hello before its game is taken to be one
 ## that does not (an older version).

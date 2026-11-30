@@ -401,8 +401,24 @@ func _build_ring(body: AnimatableBody3D) -> void:
 		seat_shape.size = Vector3(0.7, 0.3, 0.7)
 		var seat_collider := CollisionShape3D.new()
 		seat_collider.shape = seat_shape
-		seat_collider.position = seat_base_at + Vector3(0.0, 0.05 - 0.15, 0.0)
+		# Turned with the seat: the ring's seats stand every sixty degrees, and
+		# a footing left square to the ring's own axes lay only partly under
+		# most of their cushions, so a child who stepped on slid off the bare
+		# corner.
+		seat_collider.transform = Transform3D(facing, seat_base_at + Vector3(0.0, 0.05 - 0.15, 0.0))
 		body.add_child(seat_collider)
+		# And the back is solid as it is drawn, so a child who runs onto the
+		# seat from the front is stopped against it and stays sitting, not
+		# carried on through the back and off the far side.
+		var back_shape := BoxShape3D.new()
+		back_shape.size = seat_back.size
+		var back_collider := CollisionShape3D.new()
+		back_collider.name = "SeatBack%d" % seat
+		back_collider.shape = back_shape
+		back_collider.transform = Transform3D(
+			facing, spot + facing * Vector3(-0.24, cushion_top + back_height * 0.5, 0.0)
+		)
+		body.add_child(back_collider)
 
 		# The restraint: the coaster's own over-the-shoulder harness, hinged
 		# at the same height above the rider's feet as the coaster's is, above

@@ -482,13 +482,6 @@ func rider_aboard(aboard: bool) -> void:
 	if not aboard:
 		_carrying = false
 
-## Is a child standing close enough to a car to get into it?
-func car_within(at: Vector3, reach: float) -> bool:
-	for car in _cars:
-		if car.global_position.distance_to(at) < reach:
-			return true
-	return false
-
 ## Where the far end of a car's shoulder bars is, in the car's own frame,
 ## as they are at this moment. For the checks, which is where the question
 ## "does this actually come down across a rider" has to be asked: on screen a

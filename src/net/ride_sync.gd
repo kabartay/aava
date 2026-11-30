@@ -77,6 +77,14 @@ func attach(session: Session, park: Park) -> void:
 			ride.connect(&"sync_asked", func(what: int, arg: int) -> void:
 				_session.report_ride_ask(index, what, arg))
 
+## This phone's own peer id, which is how the host's carousel names its rider.
+func _my_peer() -> int:
+	if _session._link != null:
+		return _session._link_id
+	if _session.is_inside_tree() and _session.multiplayer != null:
+		return _session.multiplayer.get_unique_id()
+	return 0
+
 func ride_at(index: int) -> Node:
 	match index:
 		0:
@@ -97,6 +105,8 @@ func step(delta: float) -> void:
 	if _session == null or _park == null:
 		return
 	var follow := _session.can_follow_rides()
+	if follow:
+		_park.carousel.sync_self = _my_peer()
 	if follow != _following:
 		_following = follow
 		for index in RIDES.size():

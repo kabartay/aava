@@ -1120,6 +1120,7 @@ func _physics_process(delta: float) -> void:
 	_turned = fposmod(_turned + _swept, TAU)
 	_bob_clock += _speed * step + _sync_bob_step(delta)
 	_ask_age += delta
+	_watch_the_ask(delta)
 	var spin := Transform3D(Basis(Vector3.UP, _turned), Vector3.ZERO)
 	_turntable.transform = spin
 	_horses.transform = spin
@@ -1189,15 +1190,21 @@ func seat_near(at: Vector3) -> Transform3D:
 
 ## Nobody is aboard and it is not going: a child who has paid may be put on.
 func free_to_board() -> bool:
-	return _phase == Phase.STILL and _rider < 0 and not _sync_busy
+	# A guest whose seat the host has just granted is still to be put on by
+	# `board`, whatever the host's carousel now says about being taken.
+	return _confirmed or (_phase == Phase.STILL and _rider < 0 and not _sync_busy)
 
 ## Seat a child who has paid on the animal nearest them, and start the ride.
 ## False if it is not free to. Where they stand is all that is asked: nobody
 ## has to climb onto anything, which a thumb-stick cannot do onto a horse that
 ## is a metre and a half up.
 func board(at: Vector3) -> bool:
+	if _confirmed:
+		_confirmed = false
+		return true
 	if not free_to_board():
 		return false
+	_poll_age = 0.0
 	var best := 0
 	var nearest := INF
 	var here := saddles()
@@ -1206,14 +1213,21 @@ func board(at: Vector3) -> bool:
 		if apart < nearest:
 			nearest = apart
 			best = horse
+	# On a guest's phone it is the host's carousel that is asked to start, and
+	# the child is put on only when the host says the seat is theirs. Two phones
+	# paying in the same instant both saw a free carousel, and the one the host
+	# turned down rode a go that was not theirs, ticket spent.
+	if sync_following:
+		if _pending_horse < 0:
+			_pending_horse = best
+			_pending_age = 0.0
+			_ask_age = 0.0
+			sync_asked.emit(SYNC_BOARD, best)
+		return false
 	_rider = best
 	_rider_peer = 0
 	_phase = Phase.SPIN_UP
 	_phase_time = 0.0
-	# On a guest's phone it is the host's carousel that is asked to start.
-	if sync_following:
-		_ask_age = 0.0
-		sync_asked.emit(SYNC_BOARD, best)
 	return true
 
 ## Is somebody in a saddle, going round or waiting to be let off?
@@ -1322,6 +1336,21 @@ var _rider_peer := 0
 ## How long ago this phone's own child asked to ride, for telling "the host has
 ## not heard yet" from "the host said no".
 var _ask_age := 99.0
+## This phone's own peer id, set by RideSync: the host names who is riding.
+var sync_self := 0
+## The animal this guest has asked the host for and not yet been answered about,
+## or -1; how long it has waited; and how long since the game last asked to
+## board (a child who walked away stops asking).
+var _pending_horse := -1
+var _pending_age := 0.0
+var _poll_age := 0.0
+## The host has granted this guest's seat and the game has yet to take it.
+var _confirmed := false
+var _claim_age := 0.0
+## How long the host has to answer, and how long a granted seat waits to be
+## taken before it is given back.
+const ASK_PATIENCE := 3.0
+const CLAIM_PATIENCE := 0.5
 
 const SYNC_LOOP := SPIN_UP_TIME + RIDE_TIME + SLOW_TIME
 const SYNC_SNAP := 4.0
@@ -1340,7 +1369,9 @@ func sync_clock() -> float:
 	return _sync_clock_of(_phase, _phase_time)
 
 func sync_state() -> PackedFloat32Array:
-	return PackedFloat32Array([float(_phase), _phase_time, _turned, _bob_clock, float(_rider)])
+	return PackedFloat32Array([
+		float(_phase), _phase_time, _turned, _bob_clock, float(_rider), float(_rider_peer),
+	])
 
 func sync_apply(state: PackedFloat32Array, age: float) -> void:
 	if state.size() < 5:
@@ -1348,6 +1379,8 @@ func sync_apply(state: PackedFloat32Array, age: float) -> void:
 	var phase := clampi(int(state[0]), 0, Phase.SLOWING)
 	var now := maxf(state[1], 0.0) + (age if phase != Phase.STILL else 0.0)
 	_sync_busy = state[4] >= 0.0
+	if state.size() > 5:
+		_sync_answer(int(state[4]), int(state[5]))
 	var moving := _speed > 0.0 or _phase != Phase.STILL
 	var host_clock := _sync_clock_of(phase, now)
 	var near_end := host_clock > SYNC_LOOP - 1.0
@@ -1383,6 +1416,51 @@ func sync_apply(state: PackedFloat32Array, age: float) -> void:
 	_sync_turn_err = turn_err
 	_sync_bob_err = wrapf(state[3] + spun * age - _bob_clock, -PI / BOB_RATE, PI / BOB_RATE) \
 		if moving else 0.0
+
+## A peer id as it arrives in `sync_state`, rounded through a float32.
+static func as_sent(peer: int) -> int:
+	return int(PackedFloat32Array([float(peer)])[0])
+
+## A guest's request that nobody answers or collects is dropped: the host never
+## said, or the child walked off while it was granted, and a seat held on the
+## host's carousel for a child who is not there would turn a minute for nobody.
+func _watch_the_ask(delta: float) -> void:
+	if _pending_horse >= 0:
+		_pending_age += delta
+		_poll_age += delta
+		if _pending_age > ASK_PATIENCE or _poll_age > CLAIM_PATIENCE:
+			# If the host did grant it after all, `_sync_answer` hands it back.
+			_pending_horse = -1
+	if _confirmed:
+		_claim_age += delta
+		if _claim_age > CLAIM_PATIENCE:
+			_confirmed = false
+			_rider = -1
+			sync_asked.emit(SYNC_STEP_OFF, 0)
+
+## What the host's word says about a seat this phone asked for: it is ours (put
+## the child on), or somebody else's (give the ticket back by saying the
+## carousel is busy), or, if we no longer want it, to be handed back.
+func _sync_answer(horse: int, peer: int) -> void:
+	if horse < 0:
+		return
+	# The id comes as a float32, and a real phone's peer id is a random number
+	# up to two thousand million, which a float32 cannot hold exactly: compare
+	# this phone's own id as it would have come back over the wire.
+	var ours := peer != 0 and peer == as_sent(sync_self)
+	if _pending_horse >= 0:
+		if ours:
+			_rider = _pending_horse
+			_pending_horse = -1
+			_pending_age = 0.0
+			_confirmed = true
+			_claim_age = 0.0
+		else:
+			_pending_horse = -1
+	elif ours and _rider < 0 and not _confirmed and _ask_age > 0.5:
+		# The host holds a seat for a child who is no longer asking.
+		_ask_age = 0.0
+		sync_asked.emit(SYNC_STEP_OFF, 0)
 
 ## How fast (nought to one) the carousel goes at a point of its round.
 static func _speed_of(phase: int, time: float) -> float:
@@ -1460,6 +1538,8 @@ func sync_signature() -> int:
 
 func sync_release() -> void:
 	sync_following = false
+	_pending_horse = -1
+	_confirmed = false
 	_sync_err = 0.0
 	_sync_turn_err = 0.0
 	_sync_bob_err = 0.0
