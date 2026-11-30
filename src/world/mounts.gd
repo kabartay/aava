@@ -433,10 +433,6 @@ func _let_go_of(id: StringName) -> bool:
 	# slot left the child's own horse with its legs cocked out for good.
 	return true
 
-func release_all_remote() -> void:
-	for id in _remote.keys():
-		release_remote(id)
-
 ## The most of one kind of mount a valley holds: a herd of twenty is the most it
 ## has (see Session.MAX_MOUNT_NUMBER).
 const MAX_OF_A_KIND := 20
@@ -551,11 +547,17 @@ func count_of_kind(kind: StringName) -> int:
 ## one of each — buying a second bicycle replaced the first, wherever it was
 ## standing. They are numbered the way the boats and the horses are now.
 func free_id(kind: StringName) -> StringName:
-	for index in 16:
+	# As many numbers as a peer may name (Session.MAX_MOUNT_NUMBER). It stopped
+	# at sixteen and then handed out "kind:16" again and again, so the
+	# eighteenth machine replaced the seventeenth where it stood.
+	for index in FREE_ID_SEARCH:
 		var id := StringName("%s:%d" % [kind, index])
 		if not _nodes.has(id) or not is_instance_valid(_nodes[id]):
 			return id
-	return StringName("%s:%d" % [kind, 16])
+	return StringName("%s:%d" % [kind, FREE_ID_SEARCH])
+
+## How many numbers `free_id` tries: 0 to 63, the most a peer may name.
+const FREE_ID_SEARCH := 64
 
 ## Which row of a shop stand to leave the next machine on: the first whose spot
 ## has nothing standing on it.
@@ -1163,8 +1165,9 @@ func _process(delta: float) -> void:
 	var reach := LEG_SWING * clampf(effort * 1.6, 0.0, 1.0) * lerpf(1.0, 1.5, gallop)
 	if effort < 0.02:
 		reach = 0.0
-	for i in MountKinds.HORSE_HIPS.size():
-		var leg := body.get_node_or_null("Leg%d" % i) as Node3D
+	var legs: Array[Node3D] = _rigs[riding]["legs"]
+	for i in legs.size():
+		var leg := legs[i]
 		if leg == null:
 			continue
 		var diagonal := 1.0 if (i == 0 or i == 3) else -1.0
@@ -1224,7 +1227,14 @@ var _boats: Array[StringName] = []
 
 func _register(id: StringName, node: Node3D) -> void:
 	var body := node.get_node_or_null("Body") as Node3D
+	# The legs are found once: the ridden horse swings all four every frame, and
+	# each look-up was a formatted name and a walk down the children.
+	var legs: Array[Node3D] = []
+	if body != null and MountKinds.kind_of(id) == MountKinds.HORSE:
+		for i in MountKinds.HORSE_HIPS.size():
+			legs.append(body.get_node_or_null("Leg%d" % i) as Node3D)
 	_rigs[id] = {
+		"legs": legs,
 		"body": body,
 		"number": MountKinds.which(id),
 		"offset": float(MountKinds.which(id)) * 3.1,
@@ -1829,24 +1839,6 @@ func _head_of(kind: StringName) -> MeshInstance3D:
 		return null
 	return body.get_node_or_null("Head") as MeshInstance3D
 
-## How far a standing mount's legs are from straight, in radians. For the
-## checks.
-func legs_at_rest() -> float:
-	if _settling == &"" and riding == &"":
-		return 0.0
-	var kind := _settling if _settling != &"" else riding
-	if not exists(kind):
-		return 0.0
-	var body := (_nodes[kind] as Node3D).get_node_or_null("Body") as Node3D
-	if body == null:
-		return 0.0
-	var worst := 0.0
-	for i in MountKinds.HORSE_HIPS.size():
-		var leg := body.get_node_or_null("Leg%d" % i) as Node3D
-		if leg != null:
-			worst = maxf(worst, absf(leg.rotation.x))
-	return worst
-
 ## Whether a standing mount stops the child. Off while it is ridden, or the
 ## collider carried under the child would shove them along.
 func _set_solid(kind: StringName, solid: bool) -> void:
@@ -1901,6 +1893,11 @@ func can_ride_over(kind: StringName, at: Vector3) -> bool:
 	if PlaceSpec.inside_the_pool_fence(at.x, at.z, camp):
 		return false
 	if MountKinds.fords_water(kind):
+		# A river is a ford; a pond is deep still water. The horse was asked
+		# only about the slope, so it could be ridden into the middle of one,
+		# where it is left (and saved) as a solid animal in a swimmer's way.
+		if field.is_pond(at.x, at.z):
+			return false
 		return field.steepness_at(at.x, at.z) <= steepest_ground(kind)
 	# In the water, not merely low-lying.
 	#
@@ -2001,6 +1998,14 @@ func from_data(data: Dictionary) -> void:
 		# number, which nothing else would ever look for.
 		if id == MountKinds.HORSE:
 			id = MountKinds.horse_id(0)
+		# Only mounts this game knows, and no more of a kind than a valley
+		# holds: a hand-edited or newer save naming "dragon" would look up a
+		# kind that is not in the table, and a thousand bicycles would all be
+		# built and made solid.
+		if not MountKinds.INFO.has(MountKinds.kind_of(id)):
+			continue
+		if not _nodes.has(id) and _count_of_kind(MountKinds.kind_of(id)) >= MAX_OF_A_KIND:
+			continue
 		var at := Vector3(float(entry[0]), float(entry[1]), float(entry[2]))
 		# A damaged or hand-edited save may name a place no valley has: a
 		# number that is not a number, or one in the millions, where the
@@ -2033,7 +2038,7 @@ func from_data(data: Dictionary) -> void:
 		# Pointed the way it was left. It was put back facing north, so a herd
 		# that had been standing every which way came out of a reload lined up
 		# like a fence, and a bicycle left across the path stood along it.
-		var facing := float(entry[3]) if entry.size() >= 4 else 0.0
+		var facing := float(entry[3]) if entry.size() >= 4 and (entry[3] is float or entry[3] is int) else 0.0
 		if not is_finite(facing):
 			facing = 0.0
 		# And one saved where something now stands — a house built over the

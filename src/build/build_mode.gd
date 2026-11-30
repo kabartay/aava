@@ -199,18 +199,10 @@ func _init(height_field: HeightField, structure_store: Structures, player_invent
 
 	_refresh_mesh()
 
-## Where the next piece would land, and how it would be turned. Read by the
-## session so that a piece built here can be described to the other machine.
+## Where the next piece would land. Read by the session so that a piece built
+## here can be described to the other machine.
 func preview_position() -> Vector3:
 	return _target
-
-func preview_spin() -> float:
-	return _spin
-
-## How many squares the next piece covers, across and along its ridge — sent
-## with a whole roof so the other phone builds one the same size.
-func preview_extent() -> Vector2i:
-	return _extent
 
 ## The up and down buttons.
 func change_lift(step: int) -> void:
@@ -488,6 +480,10 @@ func _aim_house(raw: Vector3, yaw: float, player_position: Vector3) -> Vector3:
 			_aimed_storey = -1
 			var top := structures.wall_top_round(key)
 			_target.y = top if is_finite(top) else _floor_level + float(lift + 1) * storey_height
+			# With no wall or post round the square there is nothing to rest
+			# on: the roof (or chimney) would hang a storey up in clear air.
+			if not is_finite(top):
+				_problem = Text.of("why_nothing_below")
 		HouseParts.ROOF_ROOM:
 			_aimed_storey = -1
 			tile = _aim_whole_roof(key)

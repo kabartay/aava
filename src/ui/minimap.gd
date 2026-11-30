@@ -594,15 +594,24 @@ func _orient(yaw: float, world_position: Vector3, centre: Vector3, range_metres:
 	var rim := middle.x - _player_dot.size.x * 0.5 - 2.0
 	offset.x = clampf(offset.x, -rim, rim)
 	offset.y = clampf(offset.y, -rim, rim)
-	_player_dot.position = middle + offset - _player_dot.size * 0.5
+	_move_to(_player_dot, middle + offset - _player_dot.size * 0.5)
 	# The map is drawn with world north up, and the camera's yaw is measured the
 	# other way round from screen rotation — so the arrow pointed exactly
 	# backwards until this was negated.
-	_player_dot.rotation = -yaw
-	_player_dot.pivot_offset = _player_dot.size * 0.5
+	if _player_dot.rotation != -yaw:
+		_player_dot.rotation = -yaw
+	if _player_dot.pivot_offset != _player_dot.size * 0.5:
+		_player_dot.pivot_offset = _player_dot.size * 0.5
 	# In the top-right corner, the one corner no place sits in the direction of,
 	# so the pointers that pin themselves to the rim keep clear of it.
-	_compass.position = Vector2(_view.px - _compass.size.x - 6.0, 6.0)
+	_move_to(_compass, Vector2(_view.px - _compass.size.x - 6.0, 6.0))
+
+## Set a position only when it differs: assigning one is a notification to the
+## engine whether or not the value is new, and the map's parts are placed every
+## frame it is open, standing still or not.
+static func _move_to(control: Control, where: Vector2) -> void:
+	if control.position != where:
+		control.position = where
 
 ## What the region names were last laid out for.
 var _regions_laid_for := PackedFloat32Array()
@@ -917,8 +926,10 @@ func _show_picture(centre: Vector3, range_metres: float) -> void:
 	var shift := Vector2.ZERO
 	if _drawn_range > 0.0:
 		shift = Vector2(_drawn_at.x - centre.x, _drawn_at.z - centre.z) / range_metres * _view.px
-	_picture.size = Vector2(side, side)
-	_picture.position = Vector2(_view.px, _view.px) * 0.5 + shift - _picture.size * 0.5
+	var wanted := Vector2(side, side)
+	if _picture.size != wanted:
+		_picture.size = wanted
+	_move_to(_picture, Vector2(_view.px, _view.px) * 0.5 + shift - wanted * 0.5)
 
 func strip_width_for(pixels: float) -> float:
 	if not _roomy():
@@ -954,12 +965,12 @@ func _layout_tools() -> void:
 	if roomy:
 		var x := _view.px + TOOL_GAP
 		var step := side + TOOL_GAP
-		_close_button.position = Vector2(x, 0.0)
-		_zoom_in_button.position = Vector2(x, step)
-		_zoom_out_button.position = Vector2(x, step * 2.0)
-		_me_button.position = Vector2(x, step * 3.0)
+		_move_to(_close_button, Vector2(x, 0.0))
+		_move_to(_zoom_in_button, Vector2(x, step))
+		_move_to(_zoom_out_button, Vector2(x, step * 2.0))
+		_move_to(_me_button, Vector2(x, step * 3.0))
 	else:
-		_me_button.position = Vector2(_view.px - side - 6.0, _view.px - side - 6.0)
+		_move_to(_me_button, Vector2(_view.px - side - 6.0, _view.px - side - 6.0))
 
 ## The most picture pixels the screen has room for, from whoever lays the map out.
 ## The whole-valley map is taller than a phone held sideways has to spare, and

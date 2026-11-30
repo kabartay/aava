@@ -154,7 +154,9 @@ func _spawn_bird(index: int) -> Dictionary:
 		"radius": CIRCLE_RADIUS + float(index % 4) * 0.7,
 	}
 
-func _process(delta: float) -> void:
+## Circling is driven from absolute time so that a bird's path does not drift
+## when a frame is slow, which is why there is no delta.
+func _process(_delta: float) -> void:
 	if _points.is_empty():
 		return
 	var time := Time.get_ticks_msec() / 1000.0
@@ -180,19 +182,3 @@ func _process(delta: float) -> void:
 		var wings: Array = bird["wings"]
 		wings[0].rotation.z = -flap
 		wings[1].rotation.z = flap
-	# delta is unused: circling is driven from absolute time so that a bird's
-	# path does not drift when a frame is slow.
-	pass
-
-static func _add(tool: SurfaceTool, source: PrimitiveMesh, transform: Transform3D, color: Color) -> void:
-	var arrays := source.get_mesh_arrays()
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	if indices.is_empty():
-		for i in vertices.size():
-			tool.set_color(color)
-			tool.add_vertex(transform * vertices[i])
-		return
-	for i in indices.size():
-		tool.set_color(color)
-		tool.add_vertex(transform * vertices[indices[i]])

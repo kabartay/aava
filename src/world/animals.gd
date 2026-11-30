@@ -253,9 +253,6 @@ func follow(world_position: Vector3) -> void:
 func is_idle() -> bool:
 	return _queue.is_empty()
 
-func count_living() -> int:
-	return _living.size()
-
 func _rebuild_queue() -> void:
 	var wanted: Dictionary = {}
 	for dz in range(-RADIUS, RADIUS + 1):
@@ -1306,6 +1303,14 @@ func _pick_wander(animal: Dictionary) -> void:
 ## wanders straight back into the water it has just come out of.
 func _head_for_the_bank(animal: Dictionary) -> void:
 	var node: Node3D = animal["node"]
+	# Called every step while it is afloat, and each call was up to a hundred and
+	# forty-four height-field samples, to choose the bank it had already chosen.
+	# Kept to until it gets there or something else (a whistle, an engine)
+	# names a different target.
+	var chosen: Vector3 = animal.get("bank", Vector3.INF)
+	if chosen != Vector3.INF and animal["target"] == chosen \
+			and Vector2(chosen.x - node.position.x, chosen.z - node.position.z).length() > 1.0:
+		return
 	for ring in 12:
 		var out := 6.0 + 8.0 * float(ring)
 		for step in 12:
@@ -1318,6 +1323,7 @@ func _head_for_the_bank(animal: Dictionary) -> void:
 			spot.y = _footing(spot.x, spot.z)
 			animal["home"] = spot
 			animal["target"] = spot
+			animal["bank"] = spot
 			animal["rest"] = 0.0
 			animal["speed"] = FLEE_SPEED
 			return

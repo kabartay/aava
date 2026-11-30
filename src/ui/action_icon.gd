@@ -29,7 +29,7 @@ enum Kind {
 	MAP, TOGETHER, BAG, SETTINGS,
 	DIVE, SURFACE,
 	NEW_GAME,
-	SOUND_AMBIENCE, SOUND_EFFECTS, SPEAKER_ON, SPEAKER_OFF,
+	SOUND_AMBIENCE, SPEAKER_ON, SPEAKER_OFF,
 	TICK,
 	STROKE, CONE, SHEARS, MILK,
 }
@@ -172,8 +172,6 @@ func _draw() -> void:
 			_play_again(box)
 		Kind.SOUND_AMBIENCE:
 			_note(box)
-		Kind.SOUND_EFFECTS:
-			_sparkle(box)
 		Kind.SPEAKER_ON:
 			_speaker(box, true)
 		Kind.SPEAKER_OFF:
@@ -1103,19 +1101,6 @@ func _note(box: Rect2) -> void:
 	var top := head + Vector2(unit * 0.12, -unit * 0.5)
 	draw_line(head + Vector2(unit * 0.12, 0.0), top, tint, maxf(2.5, unit * 0.06))
 	draw_line(top, top + Vector2(unit * 0.2, unit * 0.14), tint, maxf(3.0, unit * 0.09))
-
-## A burst of sparks: the interface's own sounds, the coin and the chime.
-func _sparkle(box: Rect2) -> void:
-	var unit := minf(box.size.x, box.size.y)
-	var centre := box.get_center()
-	for i in 4:
-		var angle := TAU * float(i) / 4.0
-		var reach := Vector2(cos(angle), sin(angle)) * unit * 0.3
-		draw_line(centre - reach * 0.25, centre + reach, tint, maxf(3.0, unit * 0.08))
-	for i in 4:
-		var angle := TAU * (float(i) + 0.5) / 4.0
-		var reach := Vector2(cos(angle), sin(angle)) * unit * 0.16
-		draw_line(centre + reach * 0.4, centre + reach, INK_SOFT, maxf(2.0, unit * 0.06))
 
 ## A loudspeaker, with its waves while the sound is on and barred when it is off.
 func _speaker(box: Rect2, on: bool) -> void:

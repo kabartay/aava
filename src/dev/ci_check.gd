@@ -667,8 +667,12 @@ func _initialize() -> void:
 	await _check_leaving_the_tree_waits_for_the_workers_and_coming_back_works_c15()
 	await _check_a_stale_chunk_bake_is_not_matched_to_a_newer_job_c15()
 	await _check_a_pause_drops_the_kick_hold_without_firing_it_c15()
+	_check_a_roof_or_chimney_needs_walls_to_stand_on_d09()
+	await _check_mount_ids_saves_ponds_and_banks_hold_up_d07()
+	_check_no_button_glyph_is_dead_d03()
 	_check_football_kick_edges_d08()
 
+	_check_mesh_stamp_d06()
 	if _failures > 0:
 		printerr("FAILED: %d check(s)" % _failures)
 		quit(1)
@@ -37701,3 +37705,143 @@ func _check_football_kick_edges_d08() -> void:
 	for node: Node in pair:
 		node.queue_free()
 
+## Every glyph in ActionIcon.Kind is asked for by something. The sound-effects
+## glyph and its drawing sat in the file with no caller, because the volume row
+## uses the coin instead.
+func _check_no_button_glyph_is_dead_d03() -> void:
+	print("no button glyph is dead")
+	var source := ""
+	for path in _find_scripts("res://src"):
+		if path.ends_with("ci_check.gd"):
+			continue
+		source += _code_only(FileAccess.get_file_as_string(path)) + "\n"
+	var unused: Array[String] = []
+	for name: String in ActionIcon.Kind.keys():
+		var finder := RegEx.create_from_string("Kind\\." + name + "\\b")
+		var asked := finder.search_all(source).size()
+		# One mention is the arm of the match that draws it.
+		if asked < 2:
+			unused.append(name)
+	_expect(unused.is_empty(), "every button glyph is used by something")
+	for name in unused:
+		_fail("nothing asks for the %s glyph" % name)
+
+## The six builders in the places area (Places, Archery, Dams, Bridge, Plaque,
+## Signpost) used to carry their own copies of the mesh-stamping loop; they now
+## forward to MeshStamp. One stamp must come out identical through each door.
+func _check_mesh_stamp_d06() -> void:
+	var box := BoxMesh.new()
+	box.size = Vector3(1.0, 2.0, 3.0)
+	var at := Transform3D(Basis(Vector3.UP, 0.5), Vector3(1.0, 2.0, 3.0))
+	var colour := Color(0.2, 0.4, 0.6)
+	var direct := SurfaceTool.new()
+	direct.begin(Mesh.PRIMITIVE_TRIANGLES)
+	MeshStamp.add(direct, box, at, colour)
+	var want := direct.commit()
+	_expect(want.get_surface_count() == 1, "d06: the stamp makes one surface")
+	var want_vertices: PackedVector3Array = want.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var want_colours: PackedColorArray = want.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	_expect(want_vertices.size() > 0 and want_colours.size() == want_vertices.size(), "d06: every stamped vertex has a colour")
+	_expect(want_colours[0].is_equal_approx(colour), "d06: the stamp paints the colour it was given")
+	var doors: Array[Callable] = [
+		Places._add, Archery._add, Dams._add, Bridge._add, Plaque._add, Signpost._add,
+	]
+	for door in doors:
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		door.call(tool, box, at, colour)
+		var got: PackedVector3Array = tool.commit().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		_expect(got == want_vertices, "d06: a builder's stamp matches MeshStamp")
+
+## The eighteenth machine of a kind used to be given the same id as the
+## seventeenth and stood where it stood; a save naming a mount the game does not
+## know, or hundreds of one kind, crashed the load or filled the valley; the
+## horse could be ridden into a pond; and a swimming animal re-searched the whole
+## bank every frame.
+func _check_mount_ids_saves_ponds_and_banks_hold_up_d07() -> void:
+	print("mount ids, saves, ponds and banks hold up")
+	var field := HeightField.new(20260903)
+	var mounts := Mounts.new(field)
+	get_root().add_child(mounts)
+	var camp := field.camp_centre()
+	var seen: Dictionary = {}
+	for index in 20:
+		var id := mounts.free_id(MountKinds.BICYCLE)
+		_expect(not seen.has(id), "bicycle %d gets an id nobody has (%s)" % [index, id])
+		seen[id] = true
+		mounts.place(id, camp + Vector3(float(index) * 2.0, 0.0, 30.0))
+	_expect(mounts.count_of_kind(MountKinds.BICYCLE) == 20, "twenty bicycles are twenty bicycles")
+
+	var other := Mounts.new(field)
+	get_root().add_child(other)
+	var data: Dictionary = {"dragon": [0.0, 0.0, 0.0, 0.0], "bicycle:0": [1.0, 0.0, 1.0, "north"]}
+	for index in 40:
+		data["quad:%d" % index] = [float(index), 0.0, 5.0, 0.0]
+	other.from_data(data)
+	_expect(not other.exists(&"dragon"), "a mount the game does not know is skipped")
+	_expect(other.exists(&"bicycle:0"), "a bad facing does not lose the machine")
+	_expect(other.count_of_kind(MountKinds.QUAD) <= Mounts.MAX_OF_A_KIND, "a save cannot hold more than the valley's most")
+
+	var pond := Vector3(Lakes.at(1, Lakes.POND_X), 0.0, Lakes.at(1, Lakes.POND_Z))
+	_expect(field.is_pond(pond.x, pond.z), "the middle of the lake is a pond")
+	_expect(not mounts.can_ride_over(MountKinds.horse_id(0), pond), "a horse is not ridden into a pond")
+
+	var animals := Animals.new(field, 20260903)
+	get_root().add_child(animals)
+	var cat := animals.put_one_at(AnimalKinds.CAT, pond)
+	animals._head_for_the_bank(cat)
+	_expect(cat.has("bank"), "an animal afloat picks a bank")
+	var chosen: Vector3 = cat["bank"]
+	cat["home"] = Vector3(7.0, 7.0, 7.0)
+	(cat["node"] as Node3D).position += Vector3(0.1, 0.0, 0.0)
+	animals._head_for_the_bank(cat)
+	_expect(cat["target"] == chosen and cat["home"] == Vector3(7.0, 7.0, 7.0), "it does not search again for the bank it has chosen")
+	cat["target"] = (cat["node"] as Node3D).position
+	animals._head_for_the_bank(cat)
+	_expect(cat["home"] != Vector3(7.0, 7.0, 7.0), "a new errand makes it look again")
+	animals.queue_free()
+	other.queue_free()
+	mounts.queue_free()
+
+## A roof square or a chimney aimed where no wall or post stands round it used
+## to be allowed, and hung a storey up in clear air. It is refused, and says why;
+## with a wall beside it, it sits on the wall as before.
+func _check_a_roof_or_chimney_needs_walls_to_stand_on_d09() -> void:
+	print("a roof or chimney needs walls to stand on")
+	const TestHouse := preload("res://src/dev/test_house.gd")
+	var field := HeightField.new(20260903)
+	var structures := Structures.new(field)
+	get_root().add_child(structures)
+	var inventory := Inventory.new()
+	for kind in ItemKinds.ALL:
+		inventory.add(kind, 200)
+	var build := BuildMode.new(field, structures, inventory)
+	get_root().add_child(build)
+	build.set_active(true)
+	var site: Vector3 = TestHouse.find_site(build, field, field.find_spawn_point())
+	if not site.is_finite():
+		_fail("no ground near the spawn to build on")
+		build.queue_free()
+		structures.queue_free()
+		return
+	var stand := Vector3(site.x, field.height_at(site.x, site.z + BuildMode.REACH), site.z + BuildMode.REACH)
+	var roofs: Array[StringName] = [
+		HouseParts.ROOF, HouseParts.ROOF_PEAK, HouseParts.ROOF_FLAT, HouseParts.CHIMNEY
+	]
+	for kind: StringName in roofs:
+		build.select(kind)
+		build.aim(stand, 0.0)
+		_expect(
+			not build._valid and build._reason == Text.of("why_nothing_below"),
+			"%s over bare grass is refused: %s" % [kind, build._reason]
+		)
+		_expect(not build.place(), "and is not built")
+	_expect(structures.positions().is_empty(), "nothing was left hanging")
+	build.select(HouseParts.WALL)
+	build.aim(stand, 0.0)
+	_expect(build.place(), "a wall goes up: %s" % build._reason)
+	build.select(HouseParts.ROOF_PEAK)
+	build.aim(stand, 0.0)
+	_expect(build._valid, "with a wall beside it the roof square is allowed: %s" % build._reason)
+	build.queue_free()
+	structures.queue_free()

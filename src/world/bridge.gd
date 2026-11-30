@@ -375,14 +375,4 @@ static func _quad(faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3,
 	faces.append(d)
 
 static func _add(tool: SurfaceTool, source: PrimitiveMesh, transform: Transform3D, colour: Color) -> void:
-	var arrays := source.get_mesh_arrays()
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	if indices.is_empty():
-		for i in vertices.size():
-			tool.set_color(colour)
-			tool.add_vertex(transform * vertices[i])
-		return
-	for i in indices.size():
-		tool.set_color(colour)
-		tool.add_vertex(transform * vertices[indices[i]])
+	MeshStamp.add(tool, source, transform, colour)
