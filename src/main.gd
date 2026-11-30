@@ -625,9 +625,8 @@ var _riding_without_a_ticket := false
 var _coaster_paid := false
 ## And whether the child currently in a car paid to be there.
 var _coaster_rider_paid := false
-## Whether the wheel has already offered a ride at its button, whether it has
-## said that a gondola is waiting, and whether the child in a gondola paid.
-var _wheel_told := false
+## Whether the wheel has said that a gondola is waiting, and whether the child
+## in a gondola paid.
 var _wheel_here_told := false
 var _wheel_rider_paid := false
 ## And whether they actually got into the gondola they paid for.
@@ -1527,9 +1526,10 @@ func _process(delta: float) -> void:
 
 	# A bed offers itself at night, and says nothing in the daytime.
 	var bed := structures.nearest(at, BED_REACH)
-	hud.set_sleep_offer(
-		not bed.is_empty() and bed.get("kind", &"") == HouseParts.BED
-	)
+	hud.set_sleep_offer(Hud.sleep_offered(
+		not bed.is_empty() and bed.get("kind", &"") == HouseParts.BED,
+		world.atmosphere.darkness()
+	))
 
 	_catch_a_fall(at)
 
@@ -2377,8 +2377,7 @@ func _follow_their_mount(id: int, at: Vector3, facing: float, mount: StringName)
 			_ride_spots.erase(id)
 			return
 		_get_off_quietly()
-		sounds.play(Sounds.Sound.REFUSE, 0.6)
-		hud.announce(Text.of("say_mount_taken"), 2.6)
+		_refuse(Text.of("say_mount_taken"), 2.6, 0.6)
 		_rides_of_others[id] = mount
 		_ride_spots[id] = [at, facing]
 		world.mounts.ride_remote(mount, at, facing)
@@ -2577,14 +2576,13 @@ func _on_guest_left(id: int, name: String) -> void:
 func _on_session_failed(reason: String) -> void:
 	visitors.clear()
 	voice.forget_everyone()
-	sounds.play(Sounds.Sound.REFUSE)
 	_arriving = false
 	var words := Session.words_for(reason)
 	if _going_home:
 		_come_home_note = String(words)
 	# Longer for the one that has to say two things: that the number may be
 	# wrong, and that both phones must be on the same Wi-Fi.
-	hud.announce(Text.of(words), 7.0 if words == &"fail_unreachable" else 4.0)
+	_refuse(Text.of(words), 7.0 if words == &"fail_unreachable" else 4.0)
 
 ## The child and the animals within reach of a point, each as (x, feet y, z,
 ## radius), for the build ghost to keep clear (see BuildMode.body_finder). An
@@ -2846,10 +2844,9 @@ func _footsteps(delta: float) -> void:
 func _refresh_fires() -> void:
 	world.hearths.set_fires(structures.positions_of(BuildKinds.CAMPFIRE))
 
-## How near a bed a child has to be to lie down in it, and how dark it has to be
-## for sleeping to be worth anything.
+## How near a bed a child has to be to lie down in it. How dark it has to be is
+## Hud.SLEEPY_DARKNESS, shared with the button that offers the bed.
 const BED_REACH := 2.6
-const SLEEPY_DARKNESS := 0.35
 
 ## Sleeping until morning.
 ##
@@ -2858,7 +2855,7 @@ const SLEEPY_DARKNESS := 0.35
 ## in it — so a bed turns the worst part of the day into a reason to have built
 ## something, and the morning is a small reward for having done so.
 func _on_sleep() -> void:
-	if world.atmosphere.darkness() < SLEEPY_DARKNESS:
+	if world.atmosphere.darkness() < Hud.SLEEPY_DARKNESS:
 		_refuse(Text.of("say_not_tired"), 2.6, 1.2)
 		return
 

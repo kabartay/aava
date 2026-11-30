@@ -225,9 +225,6 @@ func forest_generation() -> int:
 func forget_tree_query() -> void:
 	_tree_query_at = Vector3(1e9, 1e9, 1e9)
 
-func nearest_tree(world_position: Vector3, reach: float) -> Vector3:
-	return nearest_tree_found(world_position, reach)[0]
-
 ## Every standing tree within reach, nearest first.
 ##
 ## The same 3x3 tile scan the axe uses, kept here rather than in the collision
@@ -434,6 +431,12 @@ func _exit_tree() -> void:
 func _join_all() -> void:
 	for coord in _baking:
 		_join(_baking[coord])
+
+## Let every bake in flight finish, so nothing is reading the height field
+## while the caller changes it. A finished bake carries the old generation and
+## is redone when it is assembled.
+func wait_for_bakes() -> void:
+	_join_all()
 
 ## Wait for one job's task, once: a task's id is dead after it has been waited.
 func _join(job: Dictionary) -> void:

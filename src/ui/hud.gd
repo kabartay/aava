@@ -1711,6 +1711,14 @@ func set_voice(offered: bool, speaking: bool) -> void:
 	# whether they are being heard.
 	_talk_button.modulate = Color(1.25, 1.1, 0.7) if speaking else Color.WHITE
 
+## How dark it has to be for sleeping to be worth anything.
+const SLEEPY_DARKNESS := 0.35
+
+## Whether the bed button should show: a bed in reach, and a night to sleep
+## through. By day it only ever answered "not tired", a button that did nothing.
+static func sleep_offered(bed_in_reach: bool, darkness: float) -> bool:
+	return bed_in_reach and darkness >= SLEEPY_DARKNESS
+
 ## Whether there is a bed here worth lying down in.
 func set_sleep_offer(offered: bool) -> void:
 	if _sleep_button.visible != offered:

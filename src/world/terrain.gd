@@ -178,6 +178,12 @@ func _join_all() -> void:
 	for coord in _baking:
 		_join(_baking[coord])
 
+## Let every bake in flight finish, so nothing is reading the height field
+## while the caller changes it. The results stay queued and are thrown away by
+## the generation check, as they would have been anyway.
+func wait_for_bakes() -> void:
+	_join_all()
+
 ## Wait for one job's task, once. The id of a task that has been waited for is
 ## dead, and asking the pool about it again is an error.
 func _join(job: Dictionary) -> void:

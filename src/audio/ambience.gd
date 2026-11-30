@@ -538,6 +538,11 @@ func _make_engine() -> AudioStreamWAV:
 	# pitch rather than a beat, which is exactly the line between a tractor
 	# and a racing engine.
 	var firings := 54.0
+	# Seeded, like every other loop here: this runs on the bake worker, where
+	# the global generator is shared with the main thread, and a loop that came
+	# out differently on every launch could not be measured by a check.
+	var roar_noise := RandomNumberGenerator.new()
+	roar_noise.seed = 707070
 	for i in samples:
 		var t := float(i) / float(RATE)
 		var phase := fmod(t * firings, 1.0)
@@ -576,7 +581,7 @@ func _make_engine() -> AudioStreamWAV:
 		# Every remaining part of this waveform completes a whole number of
 		# cycles in the loop, or the end would not meet the beginning and the
 		# join would be a click, once a second, for ever.
-		var roar := (randf() * 2.0 - 1.0) * 0.16 * (0.25 + 0.75 * pulse)
+		var roar := (roar_noise.randf() * 2.0 - 1.0) * 0.16 * (0.25 + 0.75 * pulse)
 		var value := pulse * 0.54 + wail * 0.42 + roar
 		var sample := int(clampf(value * 1.25, -1.0, 1.0) * 32000.0)
 		data[i * 2] = sample & 0xFF

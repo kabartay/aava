@@ -667,6 +667,12 @@ func _initialize() -> void:
 	await _check_leaving_the_tree_waits_for_the_workers_and_coming_back_works_c15()
 	await _check_a_stale_chunk_bake_is_not_matched_to_a_newer_job_c15()
 	await _check_a_pause_drops_the_kick_hold_without_firing_it_c15()
+	_check_bakes_are_waited_for_before_the_ground_changes_d10()
+	_check_the_engine_loop_is_the_same_every_launch_d10()
+	_check_wallet_refuses_negative_and_free_prices_d04()
+	_check_every_worded_refusal_goes_through_refuse_d04()
+
+	_check_the_bed_button_shows_only_at_night_d02()
 	_check_a_roof_or_chimney_needs_walls_to_stand_on_d09()
 	await _check_mount_ids_saves_ponds_and_banks_hold_up_d07()
 	_check_no_button_glyph_is_dead_d03()
@@ -30069,7 +30075,7 @@ func _check_remote_mounts_are_decided_clear_and_bounded_the_same_on_both_phones(
 	mounts.release_remote(horse)
 	var main_source := _code_only(FileAccess.get_file_as_string("res://src/main.gd"))
 	_expect(main_source.contains("Session.gives_way_on_a_mount(session.is_following(), id)"), "the game asks who gives way when the claims meet")
-	_expect(main_source.contains("hud.announce(Text.of(\"say_mount_taken\")"), "and the child who gives way is told, gently")
+	_expect(main_source.contains("_refuse(Text.of(\"say_mount_taken\")"), "and the child who gives way is told, gently")
 	_expect(Text.of("say_mount_taken") != "say_mount_taken", "with words for it")
 
 	# 2. A machine left or let go of on another, or in a built piece, is moved.
@@ -37845,3 +37851,91 @@ func _check_a_roof_or_chimney_needs_walls_to_stand_on_d09() -> void:
 	_expect(build._valid, "with a wall beside it the roof square is allowed: %s" % build._reason)
 	build.queue_free()
 	structures.queue_free()
+
+func _check_the_bed_button_shows_only_at_night_d02() -> void:
+	var atmosphere := Atmosphere.new()
+	get_root().add_child(atmosphere)
+	atmosphere.set_time(0.5)
+	_expect(not Hud.sleep_offered(true, atmosphere.darkness()), "no bed button by day beside a bed")
+	atmosphere.set_time(0.0)
+	_expect(Hud.sleep_offered(true, atmosphere.darkness()), "the bed button shows at night beside a bed")
+	_expect(not Hud.sleep_offered(false, atmosphere.darkness()), "no bed button at night away from a bed")
+	atmosphere.queue_free()
+
+## A price at or below nothing neither pays the child to buy nor takes a thing
+## back for no coin.
+func _check_wallet_refuses_negative_and_free_prices_d04() -> void:
+	var wallet := Wallet.new()
+	wallet.earn(10)
+	_expect(not wallet.buy(&"axe", -5) and wallet.coins == 10 and not wallet.has(&"axe"),
+		"a negative price buys nothing and pays nothing")
+	wallet.take(&"axe")
+	_expect(wallet.sell_back(&"axe", -5) == 0 and wallet.has(&"axe") and wallet.coins == 10,
+		"a negative sale price keeps the thing and the coins")
+	_expect(wallet.sell_back(&"axe", 0) == 0 and wallet.has(&"axe"),
+		"a sale for nought coins keeps the thing")
+	_expect(wallet.sell_back(&"axe", 5) == 5 and not wallet.has(&"axe") and wallet.coins == 15,
+		"a real sale still pays")
+## A refusal that comes with words (a mount taken, a failed join) takes the
+## shared path, so the sound is rate-limited and the cross is shown, not a
+## private sound beside a plain announcement.
+func _check_every_worded_refusal_goes_through_refuse_d04() -> void:
+	var text := FileAccess.get_file_as_string("res://src/main.gd")
+	for name: String in ["func _on_session_failed", "func _follow_their_mount"]:
+		var start := text.find(name)
+		if start < 0:
+			continue
+		var end := text.find("\nfunc ", start + 1)
+		_expect(not text.substr(start, end - start).contains("Sound.REFUSE"),
+			"%s does not play the refusal sound by hand" % name)
+	_expect(text.contains("_refuse(Text.of(\"say_mount_taken\")"), "a mount taken goes through _refuse")
+
+## A dam replaces `dams_built` on the height field while workers read it, so the
+## world waits for the bakes first. Waiting must leave every job joined and the
+## streamers still able to finish.
+func _check_bakes_are_waited_for_before_the_ground_changes_d10() -> void:
+	var field := HeightField.new(20260903)
+	var spot := field.find_spawn_point()
+	var terrain := Terrain.new(field)
+	get_root().add_child(terrain)
+	terrain.follow(spot)
+	for _i in 4:
+		terrain._process(1.0 / 60.0)
+	_expect(not terrain._baking.is_empty(), "d10: some chunks are baking on workers")
+	terrain.wait_for_bakes()
+	var all_joined := true
+	for coord in terrain._baking:
+		if not bool(terrain._baking[coord].get("joined", false)):
+			all_joined = false
+	_expect(all_joined, "d10: waiting for the bakes joins every chunk job")
+	var deadline := Time.get_ticks_msec() + 30000
+	while not terrain.is_idle() and Time.get_ticks_msec() < deadline:
+		terrain._process(1.0 / 60.0)
+		OS.delay_usec(500)
+	_expect(terrain.is_idle(), "d10: the streamer finishes after a wait")
+	terrain.queue_free()
+	var forest := Vegetation.new(field, 20260903)
+	get_root().add_child(forest)
+	forest.follow(spot)
+	for _i in 4:
+		forest._process(1.0 / 60.0)
+	forest.wait_for_bakes()
+	var forest_joined := true
+	for coord in forest._baking:
+		if not bool(forest._baking[coord].get("joined", false)):
+			forest_joined = false
+	_expect(forest_joined, "d10: waiting for the bakes joins every forest tile job")
+	forest.queue_free()
+
+## The engine loop used the global random generator on the bake worker, so each
+## launch heard a slightly different engine and a check could not pin it down.
+func _check_the_engine_loop_is_the_same_every_launch_d10() -> void:
+	var first := Ambience.new()
+	var second := Ambience.new()
+	_expect(
+		first._make_engine().data == second._make_engine().data,
+		"d10: the engine loop is identical from one bake to the next"
+	)
+	first.free()
+	second.free()
+

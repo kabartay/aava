@@ -63,7 +63,8 @@ func count_of(item: StringName) -> int:
 ## counter, another ninety-nine coins buys another bicycle, and the valley then
 ## has two bicycles in it, which is exactly what happened.
 func buy(item: StringName, price: int) -> bool:
-	if not can_afford(price):
+	# A negative price would pay the child to take the thing.
+	if price < 0 or not can_afford(price):
 		return false
 	coins -= price
 	owned[item] = count_of(item) + 1
@@ -88,7 +89,10 @@ func give_up(item: StringName) -> bool:
 func sell_back(item: StringName, price: int) -> int:
 	# Not into a purse that cannot hold the price: the thing stays, and so does
 	# the child's choice to sell it once there is room.
-	if price > room() or not has(item):
+	# Nor for nothing or less: a price of nought or below took the thing and
+	# paid no coin (`earn` ignores it), and a negative one would have been
+	# handed back to the caller as a payment.
+	if price <= 0 or price > room() or not has(item):
 		return 0
 	if not give_up(item):
 		return 0

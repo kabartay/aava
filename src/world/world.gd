@@ -181,11 +181,17 @@ func _ready() -> void:
 	follow(spawn)
 	ready_at_spawn.emit(spawn)
 
-## Keeps streamed content centred on whoever is looking at it.
 ## A dam has changed the ground. Everything generated against the old river has
 ## to be built again — and the height field has to be told first, or the rebuild
 ## reproduces exactly what was there before.
 func _on_ground_changed() -> void:
+	# The workers read `dams_built` from the height field while they bake, and
+	# replacing an array under a reader is a crash waiting for the one frame it
+	# lands on. Dams are rare, so waiting for the bakes (a few frames' work) is
+	# cheaper than a lock on every height lookup.
+	terrain.wait_for_bakes()
+	vegetation.wait_for_bakes()
+	distant_land.wait_for_it()
 	field.dams_built = dams.built.duplicate()
 	# Only around the dam that changed, not the whole valley: a full rebuild
 	# takes seconds of streaming during which the world is visibly missing.
@@ -219,6 +225,7 @@ func see_from(eye: Vector3, delta: float) -> void:
 	atmosphere.go_under(under, delta)
 	water.set_seen_from_below(under > 0.0, 1.0 - atmosphere.darkness())
 
+## Keeps streamed content centred on whoever is looking at it.
 func follow(world_position: Vector3) -> void:
 	_last_centre = world_position
 	# Each step timed for the perf log, which names the slowest of a window:
