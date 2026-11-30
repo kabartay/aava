@@ -20,7 +20,7 @@ a control a child has to be told about is a control he forgets.
 | Drink | **drink**, shown only when the bottle has water | same |
 | Fill the bottle | walk into the shallows | same |
 | Swim | walk into the water | same |
-| Swing, eat | **swing** / **eat** at the playground or café | same |
+| Eat | **eat** at the café | same |
 | Shoot | hold **shoot** at the range, release to loose; the bow draws and a dotted arc shows where the arrow will go. Slide the finger while holding, as with the kick: sideways turns the shot, up lifts it | hold `E` |
 | Ride / get off | **ride** when something to ride is close — the button shows which: a horse, a bicycle, a quad, a motorcycle or an oar | same |
 | Fairground ride | buy a ticket at the kiosk, then step onto the ride; the bars come down by themselves and go up when it stops | same |
@@ -35,7 +35,7 @@ a control a child has to be told about is a control he forgets.
 | Feed a fire | **feed fire**, when a log is in the bag | same |
 | Sleep | **sleep**, at a bed after dark | same |
 | Talk | hold **talk**, when someone else is in the valley | same |
-| Shop | walk into the shop, north-east of the camp, and press **shop** at the counter | same |
+| Shop | walk into the shop, south-east of the camp, and press **shop** at the counter | same |
 | Map | tap bare map to cycle small, large, then the whole valley; on the large and whole map, drag to pan, pinch to zoom, tap a picture to be shown the way | click; mouse wheel zooms |
 | Map buttons | **+**, **−**, the target (back to me) and a cross to close, in a strip beside the large map; the **?** opens the key to its pictures | same |
 | Back (Android) | closes the open panel — settings, shop, the grown-ups' room, the play-together screen; only with none open does it leave the game | — |
@@ -90,14 +90,14 @@ what it cost. After a plan it takes back the whole plan.
 changing your mind — that is the point.
 
 **Sheep and cows give things, not coins.** A sheep offers itself only to
-somebody carrying shears, and a fleece is worth four coins at the shop — the
+somebody carrying shears, and a fleece is worth two coins at the shop — the
 one thing the shop buys rather than sells. A cow gives milk, drunk on the spot,
-which puts back a third of your legs. Both take a while to be ready again.
+which puts back 30% of a full energy bar. Both take a while to be ready again.
 
-**The shop is a place you walk to.** It is north-east, about as far out as the
+**The shop is a place you walk to.** It is south-east, about as far out as the
 playground. Its shelf is pictures and prices and no words: tap a picture and it
-says what the thing is and what it is for, press **buy** to buy it. A bicycle
-or a motorcycle bought there is left standing outside the door.
+says what the thing is and what it is for, press **buy** to buy it. A bicycle,
+a quad or a motorcycle bought there is left standing outside the door.
 
 **A motorcycle is the fastest thing here and empties the meadow.** Everything
 within thirty metres leaves while the engine is running, tame or not. It also
@@ -158,8 +158,9 @@ named but cannot be walked to.
 drowning and no way to be dragged under — jump to stroke upwards and get out.
 Swimming is slower than walking, so crossing the river is a decision.
 
-**The café turns coins into energy.** A meal costs 3 coins and fills over half
-the bar. Looking after one beaver pays for lunch.
+**The café turns coins into energy.** The menu has six dishes, from juice at 1
+coin to cake at 6, and each fills more of the bar the more it costs (the soup,
+at 3 coins, fills a little over half). Looking after one beaver pays for lunch.
 
 **The lantern lights itself.** Once bought, it comes on as it gets dark and goes
 out at dawn. There is no switch, because there is no interesting decision in

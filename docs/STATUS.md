@@ -3,7 +3,7 @@
 What exists in the game today, and how finished each part is. Written so that
 someone returning after a month knows what they can play and what they cannot.
 
-Last updated: 2026-11-04 (code as of v0.8.0).
+Last updated: 2026-11-30 (code as of v0.8.0).
 
 ## Legend
 
@@ -39,9 +39,9 @@ Last updated: 2026-11-04 (code as of v0.8.0).
 | Zoom | Done | Distance only — the aim point does not move, so zooming never disorients. |
 | Boats | Done | Five boats, each its own colour, wait round the shore of the big pond in wading depth. A boat is a mount that rides only on water: it carries a child across at twice swimming speed and puts them down where the bed comes up, leaving the boat floating at the far shore. |
 | Horses | Done | Twenty, turned out across the valley on the golden angle — one near the spawn, the rest on dry, gentle, unreserved ground — five coats between them, grazing with their heads down until somebody rides one. A horse swims deep water with its rider in the saddle, trots and gallops with the stick, and is solid where it stands. |
-| Shop | Done | A place you walk to, north-east and 455 m out: a green-boarded gabled barn with a porch, display windows, a shingled roof and a weather vane. Five bicycles and two motorcycles standing on the floor, the small goods on stands and on four shelves behind the counter, somebody in an apron behind it, and five lamps on the ceiling. Its shelf is pictures and prices with no words: tap for what a thing is, press buy to buy it. What you buy is left standing outside the door. |
-| Shop stock | Done | Ten things, in price order: chocolate 1, bottle 19, axe 29, shears 39, lantern 49, whistle 59, saddle 79, bicycle 99, quad 199, motorcycle 299. Chocolate is the one thing that is used up rather than owned. The shelf fits a notched phone and scrolls; a machine already owned is greyed, and a full purse refuses a sale before the child is got off the machine. The shop also buys wool, at four a fleece. |
-| Sheep and cows | Done | A hundred sheep and fifty cows in the meadows. A sheep offers itself only to somebody carrying shears and gives a fleece worth four coins; a cow gives milk, drunk where you stand, worth a third of your energy. Both take a minute or two to be ready again, and neither pays coins. |
+| Shop | Done | A place you walk to, south-east and 455 m out: a green-boarded gabled barn with a porch, display windows, a shingled roof and a weather vane. Five bicycles and two motorcycles standing on the floor, the small goods on stands and on four shelves behind the counter, somebody in an apron behind it, and five lamps on the ceiling. Its shelf is pictures and prices with no words: tap for what a thing is, press buy to buy it. What you buy is left standing outside the door. |
+| Shop stock | Done | Ten things, in price order: chocolate 1, bottle 19, axe 29, shears 39, lantern 49, whistle 59, saddle 79, bicycle 99, quad 199, motorcycle 299. Chocolate is the one thing that is used up rather than owned. The shelf fits a notched phone and scrolls; a machine already owned is greyed, and a full purse refuses a sale before the child is got off the machine. The shop also buys wool, at two coins a fleece. |
+| Sheep and cows | Done | A hundred sheep and fifty cows in the meadows. A sheep offers itself only to somebody carrying shears and gives a fleece worth two coins at the shop; a cow gives milk, drunk where you stand, worth 30% of a full energy bar. Both take a minute or two to be ready again, and neither pays coins. |
 | Ducks | Done | Five on each pond, paddling about and turning back at the bank. They give nothing and want nothing, which is the point of them. |
 | Motorcycle | Done | The fastest thing in the valley and the best climber — steeper than a saddled horse. Everything within thirty metres leaves while the engine is running. A racing engine synthesised from nothing: fifty-four firings a second, three gears, rising in pitch and loudness as it pulls away. |
 | Saddle | Done | Bought at the shop; a horse under one takes ground it would otherwise slide off. The one purchase that makes the map bigger rather than the journey shorter. |
@@ -59,11 +59,11 @@ Last updated: 2026-11-04 (code as of v0.8.0).
 
 | Part | State | Notes |
 |---|---|---|
-| Nine house parts | Done | Wall, door wall, window wall, floor, roof, roof peak, stairs, post, and a **bed**. |
-| Solid walls | Done | Walls, doors, windows and posts have real collision, with a door's opening left genuinely walkable rather than one solid slab across the panel — a wall you could walk straight through, found by a fresh look after everything else here. |
+| House parts | Done | Twenty-three kinds: bed; walls (plain, door, window, wide shop window, half-height, arch); floor, stairs, post; roofs (slope, peak, whole-room, flat), chimney; and table, chair, counter, shelf, lamp, sign, pot and rug. A plan puts up a whole room, house, café or shop in one tap. |
+| Solid walls | Done | Walls, doors, windows, posts and roofs have real collision, with a door's opening left genuinely walkable rather than one solid slab across the panel — a wall you could walk straight through, found by a fresh look after everything else here. |
 | Placement preview | Done | Ghost, ground tile, and outlines on occupied neighbours. |
 | Levelling | Done | The first piece sets the datum; the rest follow it, so a house does not lean downhill. |
-| Storeys | Done | Pieces stack a storey at a time. |
+| Storeys | Done | Pieces stack a storey at a time. Floors and stairs are solid, the stairs a ramp to the floor above, so a child can stand on an upper storey. |
 | Removal | Done | Refunds exactly what the piece cost. |
 | Palette icons | Done | Drawn as 2D primitives, not letters. Every house part is checked to have one, after the bed shipped without one for a while. |
 | Groves | Done | Planting enough saplings close together is detected and rewarded. |
@@ -76,7 +76,7 @@ Last updated: 2026-11-04 (code as of v0.8.0).
 
 | Part | State | Notes |
 |---|---|---|
-| Four species | Done | Cat, dog, squirrel, beaver, each with its own silhouette and habitat. |
+| Six species | Done | Cat, dog, squirrel, beaver, sheep and cow, each with its own silhouette and habitat. |
 | Streaming and wandering | Done | Spawned per tile around the player, and removed behind them. Footing is clamped to a shallow wade near water, so a beaver at the river's edge no longer stands on the bed of the river with the surface over its head. |
 | Shyness | Done | Squirrels flee, dogs approach; a shy animal must be walked up to slowly. |
 | Care for reward | Done | Stroke a cat, give a stick to a dog or a beaver, a cone to a squirrel. Beavers pay the most, since they are the hardest to reach. |
@@ -94,9 +94,7 @@ Last updated: 2026-11-04 (code as of v0.8.0).
 | Coins | Done | Earned from animals and from what trees pay when they mature or are felled. |
 | Water bottle | Done | Fills in the shallows automatically; several drinks; waters animals. |
 | Axe | Done | Fells a tree for its wood, leaving a stump; wood feeds a campfire. The felling is saved. |
-| Lantern | Done | Lights a circle at night. Lit automatically — there is no interesting decision in "would you like to see?". |
 | Whistle | Done | Calls every animal within earshot for a few seconds, shy ones included. |
-| Bicycle | Done | Rideable, faster than the horse on the flat, refuses hills and water. Left standing outside the shop door when bought. |
 | Energy | Done | Running drains, walking and resting restore; resting near a lit campfire restores much faster. At zero, walking is unaffected. |
 
 ## Night and the bow
@@ -104,7 +102,7 @@ Last updated: 2026-11-04 (code as of v0.8.0).
 | Part | State | Notes |
 |---|---|---|
 | Real night | Done | A full day/night cycle, lit by a moon so the valley keeps its shape after dark. |
-| Lantern | Done | A warm circle of light. What is outside it is worth walking towards. |
+| Lantern | Done | A warm circle of light at night, lit automatically — there is no interesting decision in "would you like to see?". What is outside it is worth walking towards. |
 | Archery range | Done | Three butts at three distances, worth different amounts. |
 | Bow | Done | Held to draw, released to loose — the same gesture as the kick. |
 | No hunting | Done, enforced | The bow tests arrows against target faces and the ground and nothing else. A check reads the source to keep it that way. |
@@ -124,13 +122,12 @@ Last updated: 2026-11-04 (code as of v0.8.0).
 | Spread out | Done | The playground and the café sit several hundred metres from the camp, so getting to one means crossing the valley rather than a courtyard; the pitch and the pool are a short walk from the spawn, as the first afternoon's things. |
 | Ride hints | Done | A paid ride that cannot go yet says why every few seconds: sit on a seat, the carousel is busy, a friend has not said yes; a finished carousel asks again. |
 | Tickets | Done | Rides are paid for at the kiosk and nothing is ever taken without being asked: the question comes up with a red cross and a green tick under it, which need no reading. Tickets are remembered between days. |
-| Whole-valley map | Done | The third size of the map; see *Minimap*. |
 
 ## Riding
 
 | Part | State | Notes |
 |---|---|---|
-| Horse | Done | Waits near the spawn. Fords the river, climbs what a bicycle cannot, and now turns at its own slower rate rather than exactly as fast as a child on foot. |
+| Horse | Done | Twenty are turned out across the valley (see *Horses*). Fords the river, climbs what a bicycle cannot, and now turns at its own slower rate rather than exactly as fast as a child on foot. |
 | Bicycle | Done | Faster on the flat; refuses steep ground and deep water; its own turn rate too. |
 | Mounted state | Done | The mount follows the player rather than carrying them — a body parented to a moving node inherits its rotation. |
 | Camera lift | Done | Eased, not snapped: mounting feels like rising rather than teleporting. |
@@ -168,9 +165,8 @@ Last updated: 2026-11-04 (code as of v0.8.0).
 | Virtual stick | Done | Native `VirtualJoystick`; deflection sets speed. |
 | Camera pad | Done | Drag to orbit. |
 | Backpack | Done | Right-hand side, showing counts per item. |
-| Minimap | Done | Three sizes; the largest shows the whole valley, zooms and pans. |
 | Vitals gauge | Done | Energy bar and bottle, no numbers. |
-| Three languages | Done | English, French, Russian; every string checked present in all three. |
+| Languages | Done | English, French and Russian, every string checked present in all three. Kabardian (Circassian) is being written: each string it lacks shows in Russian (see `KABARDIAN.md`). |
 | Opening tasks | Done | Steps that hand the valley over, each completed by doing it. |
 | World reset | Done | Behind a five-second hold, separate from the language control. |
 | Context buttons | Done | Visit, dam, fire and sleep no longer share one screen position — a bed and a campfire are both ordinary house pieces and can be in reach at once, which the old shared-position code could not show. |
@@ -208,7 +204,7 @@ Last updated: 2026-11-04 (code as of v0.8.0).
 | Mobile renderer | Done | Verified on the tablet; terrain, water, animals and UI all correct. |
 | Draw-call budget | Done | Checked against a ceiling in CI. |
 | Tested on a real tablet | Done | Found and fixed on-device: the player launching into the sky while swimming, the game locked to portrait, a horse vanishing when mounted, mountains barely visible, night too dark, the minimap compass rotating the wrong way, a progressive stutter from chunk streaming. |
-| Frame times, thermals, battery on device | Partial | The tablet runs the game; nothing here has been logged and profiled over a long session yet. |
+| Frame times, thermals, battery on device | Partial | The device runs the game; nothing here has been logged and profiled over a long session yet. |
 
 ## Saves and safety
 
@@ -223,14 +219,13 @@ Last updated: 2026-11-04 (code as of v0.8.0).
 
 | Part | State | Notes |
 |---|---|---|
-| CI pipeline | Done | Import, a lint against untyped array literals in a `for` loop, the full check suite, and a debug Android export, on every push. |
+| CI pipeline | Done | Two-pass import, a lint against untyped array literals in a `for` loop, a check that the export preset declares `INTERNET`, and the full check suite, on every push and pull request. The debug Android export step only prints a message (there is no keystore in CI), so the APK is built locally. |
 | Green | Done | Was silently red for two days on a lint rule too blunt for its own good; fixed by bringing the flagged code into compliance rather than weakening the rule. |
 
 ## Not started
 
 Named here so they are not mistaken for oversights: a road leading off the map,
-collision on floors and stairs (roofs are solid; so a second storey is not yet something
-a child can stand on), and a longer session of frame-time, thermal and battery
-measurement on the actual tablet.
+and a longer session of frame-time, thermal and battery measurement on the
+actual device.
 
 See ROADMAP.md for the order these are worth doing in and what each depends on.

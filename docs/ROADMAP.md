@@ -4,7 +4,7 @@ What is worth building next, in what order, and why. Ordered by value to the
 three children the game is for — ten, six, and two — rather than by how
 interesting the problem is.
 
-Last updated: 2026-11-04.
+Last updated: 2026-11-30.
 
 ## The principle behind the ordering
 
@@ -16,26 +16,12 @@ give a reason to come back tomorrow.
 ## Everything below this line used to be the roadmap
 
 The shop is honest, the world has a night, riding, a bow, places worth
-walking to, paths, beaver dams, and a full networking and voice-chat layer —
-all of it shipped, all of it played on the tablet. What follows is what is
+walking to, paths, beaver dams, a fairground, floors and stairs a child can
+stand on, and a full networking and voice-chat layer — all of it shipped, all
+of it played on a real device. What follows is what is
 left now that the original list is done.
 
-## 1. Multi-storey collision
-
-Walls, doors, windows and posts are solid now — a real fix, since a child
-could walk straight through a wall they had just built, and the camera sailed
-through it too. Floors and stairs deliberately were not given
-collision alongside them (roofs have it since): nothing in the game yet supports actually standing
-on an upper storey, and a solid floor with no way onto it only traps a child
-underneath it.
-
-This is the natural next building feature: give stairs a real, climbable
-collision shape (six steps of roughly 0.4 m each, which is more than a
-`CharacterBody3D`'s default step-up unless that is raised to match), then
-floors a thin solid slab to stand on. Worth doing together, since a floor
-without stairs to reach it is furniture nobody can use.
-
-## 2. A road leading off the map
+## 1. A road leading off the map
 
 Every path currently connects places inside the valley. Nothing yet suggests
 the valley continues past its edge. A road running to the map's boundary —
@@ -43,17 +29,17 @@ wider and more deliberate than a worn route — is scenery with a promise in
 it, worth doing once there is something at the other end, even if that
 something is only the promise itself for now.
 
-## 3. Longer sessions on the actual tablet
+## 2. Longer sessions on the actual device
 
 Frame time, thermals and battery have only been checked in short bursts.
-Everything measured so far (draw calls, chunk cost, the tablet screenshots
+Everything measured so far (draw calls, chunk cost, the on-device screenshots
 that caught the portrait-lock and the flying-player bugs) proves the game
 runs; none of it proves what forty-five minutes in a six-year-old's hands
-does to a mid-range tablet's battery or thermal throttling. This needs an
+does to a mid-range device's battery or thermal throttling. This needs an
 actual long play session with `adb shell dumpsys batterystats` and a
 thermal read before and after, not a ratio from a laptop.
 
-## 4. Mountain and valley aesthetics
+## 3. Mountain and valley aesthetics
 
 The mountains rise on a real curve now rather than a wall, and snow blends in
 above the treeline — but there is room to push this further towards a real
@@ -63,7 +49,7 @@ horizon that reads as a destination rather than a backdrop. Purely visual;
 worth doing with a screenshot in hand at every step, since a mountain range
 is judged by the eye, not by a number.
 
-## Open items, 2026-11-04
+## Open items, 2026-11-30
 
 Small and known, in no particular order. Those marked *owner* wait on a
 decision, not on work.
@@ -86,11 +72,11 @@ decision, not on work.
   thumb; there is no mirrored arrangement.
 - **Release keystore.** Builds are signed with the debug key; a real release
   keystore is not set up.
-- **Keep `src/dev` out of the APK.** The export preset ships the development
-  tools along with the game.
-- **Kabardian (AD) translations are missing for the new keys** — those added
-  with the map, the guide, the volume, the rides' sync and the café menu. See
-  `KABARDIAN.md`.
+- **`src/dev/perf_log.gd` ships in the APK.** The export preset leaves out the
+  other development tools, but the game itself calls `PerfLog`, so it stays.
+- **Kabardian (AD) translations are not written.** `KABARDIAN.md` lists every
+  string with its English and Russian and an empty Kabardian column; until a
+  string is filled in, the game shows the Russian.
 - **The ride sync has not met two phones over an evening**, only a scripted
   pair.
 

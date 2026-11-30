@@ -395,7 +395,7 @@ static func aim_direction(at: Vector3, from: Vector3, facing: Vector3, look := V
 		var mixed := run.lerp(flat_facing.normalized(), close)
 		run = mixed.normalized() if mixed.length_squared() > 0.0001 else flat_facing.normalized()
 	if flat_look.length_squared() < 0.0001:
-		return run if run != Vector3.ZERO else facing
+		return run if run != Vector3.ZERO else _flat_or_ahead(flat_facing)
 	flat_look = flat_look.normalized()
 	if run == Vector3.ZERO:
 		return flat_look
@@ -404,6 +404,11 @@ static func aim_direction(at: Vector3, from: Vector3, facing: Vector3, look := V
 	if run_weight >= 1.0:
 		return run
 	return flat_look.slerp(run, run_weight)
+
+## A direction along the ground for a kick with nothing else to go by. A zero
+## or upright facing used to give a zero direction, and the kick went straight up.
+static func _flat_or_ahead(flat_facing: Vector3) -> Vector3:
+	return flat_facing.normalized() if flat_facing.length_squared() > 0.0001 else Vector3.FORWARD
 
 ## The velocity a kick gives a ball at `at`, from a striker at `from`. Pure,
 ## so the aim preview can draw where the ball will go before it is kicked and

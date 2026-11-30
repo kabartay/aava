@@ -119,10 +119,19 @@ added to one becomes a sheet over the whole panel.
 `set_anchors_and_offsets_preset()`.
 
 **`pointing/emulate_mouse_from_touch` defaults to true** and fires a synthetic
-mouse click *before* the real touch, so every tap arrives twice.
+mouse click *before* the real touch, so every tap arrives twice. The project
+turns it off, which has a price: a Control that reads only mouse events (an
+`HSlider`, a `ScrollContainer` drag, a custom `_gui_input`) is dead on a phone.
+Such a control must handle `InputEventScreenTouch` and `InputEventScreenDrag`,
+and a check should drive it with `get_root().push_input(event, true)`.
 
 **Godot 4.7 ships a native `VirtualJoystick`.** Writing one is unnecessary, and
 `class_name VirtualJoystick` now collides with it.
+
+**A worker thread must not build a `PrimitiveMesh`** (`BoxMesh` and the like),
+and whoever starts a `WorkerThreadPool` task must wait for it in `_exit_tree`.
+A task id is dead once `wait_for_task_completion` has returned, so it is never
+waited on twice.
 
 **`CharacterBody3D.floor_snap_length` must be around 0.5** on rolling terrain.
 At the 0.1 default, a run across the valley leaves the floor for a frame dozens

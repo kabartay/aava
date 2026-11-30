@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="icon.svg" width="144" alt="The Aava icon: a green valley with a river, a horse, a forest and snowy mountains under the sun">
+</p>
+
 # Aava
 
 [![CI](https://github.com/kabartay/aava/actions/workflows/ci.yml/badge.svg)](https://github.com/kabartay/aava/actions/workflows/ci.yml)
@@ -42,8 +46,9 @@ synthesised from nothing but code.
 There is a fairground across the river with a carousel, two moving walkways,
 a trampoline, a fifty-metre wheel, a drop tower, a pirate ship and a wooden
 coaster with two vertical loops, whose bars come down before anything moves,
-and whose clocks the host's phone shares with a guest's, whose speed is integrated from the slope of its own track — the loops
-are sized by what the drop actually pays out, v² ≥ 5gR, rather than by eye. A
+whose clocks the host's phone shares with a guest's, and whose speed is
+integrated from the slope of its own track — the loops are sized by what the
+drop actually pays out, v² ≥ 5gR, rather than by eye. A
 bridge crosses to it, because a machine on wheels cannot ford the river and a
 horse can; street signs stand where the four roads meet, each turned by
 asking where its own road actually goes. And a way to invite another player
@@ -80,7 +85,7 @@ and the world answers — is what the whole game is for. The stick is Godot 4.7'
 `VirtualJoystick`, so both fingers work at once without any index bookkeeping:
 the viewport keeps routing each finger to the control it first landed on.
 
-Walk north-east and there is a shop: a green-boarded barn with a porch, with
+Walk south-east and there is a shop: a green-boarded barn with a porch, with
 five bicycles and two motorcycles standing on its floor and somebody behind
 the counter. Its shelf is pictures and prices, because a shop of words excludes
 the child most likely to be saving up; tap a picture and it says what the thing
@@ -134,14 +139,15 @@ godot --path . res://dev/capture.tscn -- \
 | `--lang=en\|fr\|ru` | which language to draw the interface in |
 
 That is a representative subset — `src/dev/capture.gd`'s own header comment is
-the exhaustive, current list. The last two rows above exist because a
-screenshot cannot tell you whether the colours are wrong or the light is
-wrong, and guessing between the two is expensive. The tool also prints how
+the exhaustive, current list. The `--nowater` and `--unshaded` rows exist
+because a screenshot cannot tell you whether the colours are wrong or the light
+is wrong, and guessing between the two is expensive. The tool also prints how
 many chunks and triangles were actually built and where the camera ended up —
 which is how the inverted triangle winding that made the whole valley
 invisible from above was finally caught.
 
-The checks CI runs, which are worth running by hand before a commit:
+The checks CI runs, which are worth running by hand before a commit
+(`./run_checks.sh` imports first and prints only the failures):
 
 ```sh
 godot --headless --fixed-fps 60 --path . --script src/dev/ci_check.gd
@@ -154,40 +160,26 @@ runs for a node used before the scene tree starts. See
 [docs/LESSONS.md](docs/LESSONS.md) for the whole catalogue — it is long, and
 every entry in it is a bug that cost real time and is now guarded against.
 
-## On an Android tablet
+## On Android
 
 The Android preset is committed, so a build is one command. It uses Godot's
 prebuilt template rather than a Gradle build, which means no Gradle and no
-Android project directory — just the SDK and a JDK.
+Android project directory — just the SDK and a JDK 17.
 
 ```sh
 godot --headless --path . --export-debug "Android" build/aava.apk
 adb install -r build/aava.apk
 ```
 
-What has to be set once, in Godot's editor settings:
+The one-off setup (the SDK and JDK paths, the debug keystore, and the two
+things that cost time if you do not know them) is in
+[docs/ANDROID.md](docs/ANDROID.md), together with what the performance numbers
+actually say. The result is a debug-signed build; there is no release keystore.
 
-| Setting | Value |
-| --- | --- |
-| `export/android/android_sdk_path` | `~/Library/Android/sdk` |
-| `export/android/java_sdk_path` | a real JDK 17+ |
-| `export/android/debug_keystore` | a debug keystore |
-| `export/android/debug_keystore_user` | `androiddebugkey` |
-| `export/android/debug_keystore_pass` | `android` |
-
-Two things that cost time if you do not know them. `/usr/bin/java` on macOS is a
-stub that only tells you to install Java, so `java -version` succeeding proves
-nothing — point `java_sdk_path` at a real JDK, such as the one Android Studio
-bundles at `Contents/jbr/Contents/Home`. And
-`rendering/textures/vram_compression/import_etc2_astc` must be on or the export
-aborts, because Android requires ETC2/ASTC textures.
-
-This is the actual target device, not an afterthought: the game has been
-installed and played on a real tablet repeatedly, which is how bugs invisible
-in a desktop screenshot — the game locked to portrait, a player launched into
-the sky while swimming, a horse vanishing the instant it was mounted — were
-actually found. See [docs/ANDROID.md](docs/ANDROID.md) for the toolchain and
-what the performance numbers actually say.
+This is the actual target, not an afterthought: the game has been installed and
+played on real devices repeatedly, which is how bugs invisible in a desktop
+screenshot — the game locked to portrait, a player launched into the sky while
+swimming, a horse vanishing the instant it was mounted — were actually found.
 
 iPad needs a paid Apple developer account and is not set up yet.
 
@@ -327,11 +319,17 @@ src/
   input_actions.gd     input actions, registered in code
   dev/
     capture.gd         screenshot tool
-    toddler_fuzz.gd, net_pair.gd   a random-tapping child; two processes as a pair
-    net_day.gd, net_rogue.gd   a scripted twelve-minute day of two phones, and a
+    toddler_fuzz.gd, toddler_fuzz_run.gd   a random-tapping child: the short run
+                       inside the checks, and the run of thousands of frames
+    net_pair.gd        two processes as a pair
+    net_day.gd, net_rogue.gd   a scripted day of two phones, and a
                        misbehaving peer that the limits must hold off
     ci_check.gd        the numeric check suite CI runs on every push
     perf_log.gd        which step of the frame was slowest, named in the log
+    animal_view.gd, character_view.gd, look_panel_view.gd   close-ups: one animal,
+                       the five characters, the settings and first-run panels
+    seat_probe.gd      prints how well each character sits in each seat
+    test_house.gd      the one house that the checks and the screenshots build
 ```
 
 `height_field.gd` is the single source of truth for where the ground is.

@@ -103,7 +103,7 @@ seconds so a game left open across midnight turns the day.
 **Pickups come back.** A taken pickup is laid again after `RESTOCK_AFTER`
 seconds of play, never in sight: not within the ring any child can see, and not
 on ground that is built over. The phone that holds the valley decides, and
-tells the other with one message (`restocked`, which is why `PROTOCOL` is 3).
+tells the other with one message (`restocked`, which is one reason `PROTOCOL` was raised).
 
 **Looks and seats.** `character.gd` draws five characters over one rig,
 `rig_motion.gd` moves it and `seat_pose.gd` sits it in every seat; `look_picker.gd`
@@ -260,20 +260,22 @@ frame, furthest first, whenever nothing urgent is queued.
 `main.gd` and the screenshot tool. This exists because the tool once wired
 itself and was one signal short, so it photographed a game where build mode
 could not activate. Two places connecting the same objects will always drift;
-one will not. Adding a control means adding a parameter here, and the compiler
-then refuses to build until every call site agrees.
+one will not. Adding a control means adding its name to `Wiring.HANDLERS`;
+`connect_hud` reports any name a caller has not supplied (see *Handlers are
+named, not positional*, above).
 
 ## Text
 
 `src/i18n/text.gd` holds every user-visible string in English, French and
-Russian. Keys are identifiers, not English text, so rewording the English does
+Russian, with Kabardian being added (a string it lacks is shown in Russian;
+`docs/KABARDIAN.md` is the sheet for filling it in). Keys are identifiers, not English text, so rewording the English does
 not silently orphan the other languages. A missing key returns `?key` and the
 checks fail on it.
 
 Godot's own translation system was not used: it expects `.po` files and a build
 step, which is the right answer for a thousand strings and a translation agency
-and the wrong one for forty strings and a father who may want to fix a clumsy
-phrase.
+and the wrong one for a few hundred strings and a father who may want to fix a
+clumsy phrase.
 
 ## Working without the editor
 

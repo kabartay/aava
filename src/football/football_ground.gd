@@ -116,6 +116,9 @@ const PREDICT_FOR := 0.3
 ## How far past the kick's own reach a guest may be from a ball when the host
 ## hears of the kick: the ball and the child both moved while it travelled.
 const KICK_SLACK := 3.0
+## The fastest a ball is believed to be going on a guest's phone, m/s: well past
+## the hardest kick (Ball.KICK_SPEED_CEILING) and any fall within the valley.
+const MAX_BALL_PACE := 80.0
 
 var _session: Session = null
 ## Following the host's game rather than playing one.
@@ -751,6 +754,10 @@ func _on_remote_kick(from: int, index: int, velocity: Vector3) -> void:
 	if not _session.guest_positions.has(from):
 		return
 	var offset: Vector3 = ball.position - (_session.guest_positions[from] as Vector3)
+	# The guest's own phone refuses a ball above knee height (Ball.within_reach);
+	# the host holds the same line, with the same slack as for the distance.
+	if offset.y > Ball.KICK_RISE + KICK_SLACK:
+		return
 	offset.y = 0.0
 	if offset.length() > Ball.KICK_REACH + Ball.RADIUS + KICK_SLACK:
 		return
@@ -822,7 +829,10 @@ func _on_remote_balls(states: PackedFloat32Array) -> void:
 	for i in mini(states.size() / Session.BALL_FLOATS, _balls.size()):
 		var k := i * Session.BALL_FLOATS
 		var at := Vector3(states[k], states[k + 1], states[k + 2])
-		var v := Vector3(states[k + 3], states[k + 4], states[k + 5])
+		# No ball of this game goes faster than a kick (or a fall from the hill);
+		# a host that says otherwise would throw the ball across the world when
+		# the visit ends (see _sync_role) or draw it far ahead of its update.
+		var v := Vector3(states[k + 3], states[k + 4], states[k + 5]).limit_length(MAX_BALL_PACE)
 		var turn := Quaternion(states[k + 6], states[k + 7], states[k + 8], states[k + 9])
 		if absf(turn.length() - 1.0) > 0.05:
 			continue

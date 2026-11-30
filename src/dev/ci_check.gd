@@ -667,6 +667,7 @@ func _initialize() -> void:
 	await _check_leaving_the_tree_waits_for_the_workers_and_coming_back_works_c15()
 	await _check_a_stale_chunk_bake_is_not_matched_to_a_newer_job_c15()
 	await _check_a_pause_drops_the_kick_hold_without_firing_it_c15()
+	_check_football_kick_edges_d08()
 
 	if _failures > 0:
 		printerr("FAILED: %d check(s)" % _failures)
@@ -37669,4 +37670,34 @@ func _check_real_phones_refuse_a_rogue_and_stay_cheap() -> void:
 			print(text.right(3000))
 		_expect(code == 0 and text.contains("NETROGUE host-%s ok" % mode) and not text.contains("FAIL") and not text.contains("SCRIPT ERROR"),
 			"the %s run ends well (exit %d)" % [mode, code])
+
+## A kick with no facing to go by goes along the ground, not straight up; the host
+## refuses a kick of a ball far above the guest's head; a guest caps a hostile
+## host's ball speed.
+func _check_football_kick_edges_d08() -> void:
+	print("football kick edges (d08)")
+	var at := Vector3(0.0, 0.1, 0.0)
+	for facing: Vector3 in [Vector3.ZERO, Vector3.UP]:
+		var launch := Ball.launch_velocity(at, at, facing, false, 1.0, 0.0)
+		var flat := Vector2(launch.x, launch.z).length()
+		_expect(flat > absf(launch.y), "a kick with facing %s goes along the ground, not up" % facing)
+	var field := HeightField.new(20260903)
+	var pair := _football_pair(field)
+	var host_ground: FootballGround = pair[2]
+	var guest_ground: FootballGround = pair[3]
+	var ball: Ball = host_ground._balls[0]
+	var guest_id: int = pair[1]._link_id
+	var beside := ball.position + Vector3(-1.0, 0.0, 0.0)
+	host_ground._session.guest_positions[guest_id] = beside - Vector3(0.0, 30.0, 0.0)
+	var before := ball.linear_velocity
+	host_ground._on_remote_kick(guest_id, 0, Vector3(8.0, 1.0, 0.0))
+	_expect(ball.linear_velocity == before, "a ball thirty metres above the guest is not kicked")
+	var states := PackedFloat32Array()
+	for i in guest_ground._balls.size():
+		states.append_array(PackedFloat32Array([0.0, 1.0, 0.0, 9000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]))
+	guest_ground._on_remote_balls(states)
+	var pace: float = (guest_ground._drawn[0]["velocity"] as Vector3).length()
+	_expect(pace <= FootballGround.MAX_BALL_PACE + 0.01, "a hostile host's ball speed is capped (%.0f m/s)" % pace)
+	for node: Node in pair:
+		node.queue_free()
 
