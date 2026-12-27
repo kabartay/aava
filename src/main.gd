@@ -3386,6 +3386,12 @@ func _on_whistle() -> void:
 	hud.announce(Text.of("say_whistled"), 1.8)
 
 func _on_drink() -> void:
+	# Not for a child who is already full, as with a meal and a bar of chocolate:
+	# a quarter of the bottle went for nothing, and it is what a thirsty animal
+	# wants.
+	if vitals.has_bottle and vitals.energy >= Vitals.MAX_ENERGY - 0.01:
+		_refuse(Text.of("wish_not_tired"), 2.0)
+		return
 	if vitals.drink():
 		# A swallow of water, not a thing put in the bag: the same sound as
 		# picking up a stick said nothing about what had been done.
