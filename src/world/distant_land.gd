@@ -151,8 +151,31 @@ func _bake(centre: Vector3) -> void:
 			indices.append_array(PackedInt32Array([a, b, c, b, d, c]))
 
 	_mutex.lock()
-	_baked = {"vertices": vertices, "colours": colours, "indices": indices, "centre": centre}
+	_baked = {
+		"vertices": vertices, "colours": colours, "indices": indices,
+		"normals": _normals_of(vertices, indices), "centre": centre,
+	}
 	_mutex.unlock()
+
+## A normal for every vertex: the sum of the faces that meet at it. The same
+## sum SurfaceTool.generate_normals() makes, made here on the worker. That call
+## ran on the main thread when the ring was taken in, and ten thousand vertices
+## of it were a hitch of twenty milliseconds on a desktop, several times that on
+## a phone, every hundred and twenty metres walked.
+static func _normals_of(vertices: PackedVector3Array, indices: PackedInt32Array) -> PackedVector3Array:
+	var normals := PackedVector3Array()
+	normals.resize(vertices.size())
+	for i in range(0, indices.size(), 3):
+		var a := indices[i]
+		var b := indices[i + 1]
+		var c := indices[i + 2]
+		var face := Plane(vertices[a], vertices[b], vertices[c]).normal
+		normals[a] += face
+		normals[b] += face
+		normals[c] += face
+	for i in normals.size():
+		normals[i] = normals[i].normalized()
+	return normals
 
 ## How far below the true ground the ring is drawn at this distance from its
 ## centre: all of SINK under the streamed chunks, none beyond them.
@@ -223,16 +246,12 @@ func _show(baked: Dictionary) -> void:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = baked["normals"]
 	arrays[Mesh.ARRAY_COLOR] = baked["colours"]
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	# Flat shading: the normals of a forty-metre quad are meaningless, and
-	# facets are what a distant hillside looks like anyway.
-	var tool := SurfaceTool.new()
-	tool.create_from(mesh, 0)
-	tool.generate_normals()
-	_mesh.mesh = tool.commit()
+	_mesh.mesh = mesh
 	_mesh.position = baked["centre"]
 
 ## How many triangles the far country costs. For the checks.
