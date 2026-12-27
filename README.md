@@ -289,6 +289,7 @@ src/
     profiles.gd        players, map templates, and the worlds made from them
     save_game.gd       the save file, as readable JSON, split by player and world
     dishes.gd          the café's six dishes
+    rest_saver.gd      fewer frames while nobody is playing
     wiring.gd          how the interface and the game are connected, once
   net/
     session.gd         LAN multiplayer: hosting, joining, what gets sent
@@ -302,6 +303,7 @@ src/
     mix.gd             the buses: a limiter on Master, World, Effects
   ui/
     camera_pad.gd      the look-around touch layer
+    ui_look.gd         how every plain button looks, in one place
     hud.gd             every on-screen control
     minimap.gd, map_arrow.gd, place_glyph.gd   the map, the arrow that shows
                        which way you face, and the picture for each destination

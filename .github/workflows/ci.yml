@@ -6,16 +6,25 @@ on:
   pull_request:
   workflow_dispatch:
 
+# It reads the code and reports; it needs to write nothing.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   GODOT_VERSION: 4.7.2-stable
+  # From SHA512-SUMS.txt on the same release. Change both together.
+  GODOT_SHA512: 9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    # The checks take about ten minutes; a hung import used to hold the runner
+    # for GitHub's six hours.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
 
@@ -30,8 +39,9 @@ jobs:
         if: steps.cache-godot.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/godot && cd ~/godot
-          curl -sSL -o godot.zip \
+          curl -fsSL --retry 3 -o godot.zip \
             "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          echo "${GODOT_SHA512}  godot.zip" | sha512sum --check --strict
           unzip -q godot.zip
           mv Godot_v${GODOT_VERSION}_linux.x86_64 godot
           chmod +x godot
