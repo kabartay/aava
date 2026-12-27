@@ -240,6 +240,13 @@ func _ready() -> void:
 	world.ready_at_spawn.connect(_on_world_ready.bind(save))
 	add_child(world)
 
+	# On a phone only: on a desk there is no battery to spare.
+	if OS.has_feature("mobile"):
+		var rest := RestSaver.new()
+		rest.watched = func() -> bool:
+			return player != null and (player.strapped_in or player.is_carried or player.is_moving)
+		add_child(rest)
+
 	# What the frame actually costs, on whatever this is running on. Debug
 	# builds only, which is what gets installed on a tablet for testing.
 	if OS.is_debug_build():
