@@ -308,14 +308,13 @@ func _search_tree(world_position: Vector3, reach: float) -> Array:
 ##
 ## The answer is simply to keep the answer. A tile's trees do not change unless
 ## one is felled, and `_generation` already counts that.
+##
+## And the workers have the answer already: every tile that is drawn was baked
+## from the same list, so its trees are put here when it is assembled (see
+## `_remember_trees`) and the main thread hardly ever makes one of its own.
 var _tree_cache: Dictionary = {}
-var _tree_cache_generation := -1
 
 func _trees_in(coord: Vector2i) -> Array[Vector3]:
-	if _tree_cache_generation != _generation:
-		_tree_cache.clear()
-		_radius_cache.clear()
-		_tree_cache_generation = _generation
 	var remembered = _tree_cache.get(coord)
 	if remembered != null:
 		return remembered
@@ -324,22 +323,51 @@ func _trees_in(coord: Vector2i) -> Array[Vector3]:
 	for tree in VegetationTile.generate_trees(field, coord, TILE_SIZE, world_seed, felled):
 		out.append(tree["position"])
 		radii.append(tree["radius"])
-	# A cap, so walking the whole valley does not remember all of it: the pool
-	# only ever looks at nine tiles, and a few dozen is already generous.
-	if _tree_cache.size() > TREE_CACHE_TILES:
-		_tree_cache.clear()
-		_radius_cache.clear()
-	_tree_cache[coord] = out
-	_radius_cache[coord] = radii
+	_remember_trees(coord, out, radii)
 	return out
+
+## Keep one tile's trees. A cap, so that walking the whole valley does not
+## remember all of it; what goes is what is out of reach of the drawn forest.
+## It used to be everything at once, and the nine tiles round the child were then
+## all made again in one frame, which was a hitch of twenty-odd milliseconds.
+func _remember_trees(coord: Vector2i, trees: Array[Vector3], radii: PackedFloat32Array) -> void:
+	if _tree_cache.size() > TREE_CACHE_TILES:
+		for old: Vector2i in _tree_cache.keys():
+			if (old - _centre).length_squared() > TREE_RADIUS * TREE_RADIUS and old != coord:
+				_tree_cache.erase(old)
+				_radius_cache.erase(old)
+	_tree_cache[coord] = trees
+	_radius_cache[coord] = radii
+
+## Bring the remembered trees of one tile up to date with the axe. Only a felled
+## tree is taken out, which is a filter; ground that was built over or cleared
+## changes which trees grow at all, so that tile is forgotten and made afresh.
+func _refresh_trees(coord: Vector2i, ground_changed: bool) -> void:
+	if not _tree_cache.has(coord):
+		return
+	if ground_changed or felled == null:
+		_tree_cache.erase(coord)
+		_radius_cache.erase(coord)
+		return
+	var trees: Array[Vector3] = _tree_cache[coord]
+	var radii: PackedFloat32Array = _radius_cache[coord]
+	var standing: Array[Vector3] = []
+	var their_radii := PackedFloat32Array()
+	for i in trees.size():
+		if not felled.is_felled(trees[i].x, trees[i].z):
+			standing.append(trees[i])
+			their_radii.append(radii[i])
+	_tree_cache[coord] = standing
+	_radius_cache[coord] = their_radii
 
 ## How thick each tree in `_tree_cache` is, in the same order, so the solid trunk
 ## standing in for a tree can be as wide as the one drawn.
 var _radius_cache: Dictionary = {}
 
-## How many tiles' worth of tree positions to keep. Nine are in use at any
-## moment; this is room for a good walk around before it is thrown away.
-const TREE_CACHE_TILES := 48
+## How many tiles' worth of tree positions to keep: every tile that is drawn
+## (197 in a circle of TREE_RADIUS), and room for a walk before those left behind
+## are thrown away. A tile is a few dozen numbers.
+const TREE_CACHE_TILES := 260
 
 ## Rebuild every tile now, because a tree has been felled and the forest as
 ## drawn no longer matches the forest as recorded.
@@ -351,6 +379,8 @@ const TREE_CACHE_TILES := 48
 func rebuild_all() -> void:
 	forget_tree_query()
 	_generation += 1
+	_tree_cache.clear()
+	_radius_cache.clear()
 	for coord in _tiles.keys():
 		if not _queue.has(coord):
 			_queue.append(coord)
@@ -359,7 +389,10 @@ func rebuild_all() -> void:
 
 ## Only the tiles a felled tree could possibly appear in. Cheaper than rebuilding
 ## the whole forest for one stump, and the visible result is identical.
-func rebuild_around(world_position: Vector3) -> void:
+##
+## `ground_changed` is for a floor laid or lifted rather than a tree felled:
+## then the trees themselves may be different ones (see `_refresh_trees`).
+func rebuild_around(world_position: Vector3, ground_changed := false) -> void:
 	forget_tree_query()
 	_generation += 1
 	var base := Vector2i(
@@ -369,6 +402,7 @@ func rebuild_around(world_position: Vector3) -> void:
 	for dx: int in [-1, 0, 1]:
 		for dz: int in [-1, 0, 1]:
 			var coord := base + Vector2i(dx, dz)
+			_refresh_trees(coord, ground_changed)
 			if _tiles.has(coord) and not _queue.has(coord):
 				_queue.push_front(coord)
 
@@ -525,6 +559,7 @@ func _assemble_finished_now() -> void:
 				_queue.push_front(coord)
 			continue
 
+		_remember_trees(coord, baked["trunks"], baked["trunk_radii"])
 		var previous = _tiles.get(coord)
 		if previous != null:
 			previous.queue_free()

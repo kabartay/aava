@@ -4524,7 +4524,7 @@ func _on_ground_changed(at: Vector3) -> void:
 func _rebake_grass_once() -> void:
 	if world != null and world.vegetation != null:
 		for at: Vector3 in _grass_stale.values():
-			world.vegetation.rebuild_around(at)
+			world.vegetation.rebuild_around(at, true)
 	_grass_stale.clear()
 
 func _on_groves_changed(centres: Array) -> void:

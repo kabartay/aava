@@ -73,6 +73,10 @@ static func bake(
 	var conifers: Array[Transform3D] = []
 	var broadleaves: Array[Transform3D] = []
 	var stumps: Array[Transform3D] = []
+	# Where the standing trees are and how thick, handed back with the tile so
+	# that the axe and the solid trunks need not work them out a second time.
+	var trunks: Array[Vector3] = []
+	var trunk_radii := PackedFloat32Array()
 	var forest := generate_trees(field, coord, tile_size, world_seed, null)
 	for grown in forest:
 		var at: Vector3 = grown["position"]
@@ -88,7 +92,10 @@ static func bake(
 					Basis(Vector3.UP, float(stumps.size()) * 1.1).scaled(Vector3(girth, 1.0, girth)),
 					Vector3(at.x - origin_x, at.y, at.z - origin_z)
 				))
-		elif grown["conifer"]:
+			continue
+		trunks.append(at)
+		trunk_radii.append(grown["radius"])
+		if grown["conifer"]:
 			conifers.append(grown["transform"])
 		else:
 			broadleaves.append(grown["transform"])
@@ -193,6 +200,8 @@ static func bake(
 		"broadleaves": broadleaves,
 		"stumps": stumps,
 		"grass": tufts,
+		"trunks": trunks,
+		"trunk_radii": trunk_radii,
 	}
 
 ## Assemble a tile from data already baked, on the main thread: four
