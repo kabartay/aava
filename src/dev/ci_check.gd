@@ -38072,7 +38072,7 @@ func _check_the_december_review_holds() -> void:
 	_expect(hud._asking.size.y < 360.0, "the first question asked is a panel, not a column (%.0f px tall)" % hud._asking.size.y)
 	await process_frame
 	await process_frame
-	var screen := Rect2(Vector2.ZERO, Vector2(1600.0, 720.0))
+	var screen := hud.get_viewport().get_visible_rect()
 	var answers := hud._asking.find_children("*", "Button", true, false)
 	_expect(answers.size() == 2, "a question has two answers")
 	for answer: Button in answers:
@@ -38082,6 +38082,18 @@ func _check_the_december_review_holds() -> void:
 	_expect(
 		hud.together.get_index() > hud._together_button.get_index(),
 		"play-together opens over the top row of buttons"
+	)
+	hud.together.close()
+	window.size = Vector2i(1280, 960)
+	window.content_scale_size = Vector2i(1280, 960)
+	hud.set_building(true)
+	hud._show_group(&"things")
+	hud.set_animal_in_reach("wants a stick", ActionIcon.Kind.GIVE_STICK)
+	await process_frame
+	hud._layout()
+	_expect(
+		not hud._care_button.get_rect().intersects(hud._undo_button.get_rect()),
+		"an animal's wish does not cover undo on a tablet"
 	)
 	hud.queue_free()
 	await process_frame
