@@ -2976,6 +2976,9 @@ func ask(question: String) -> void:
 	_question.text = question
 	_asking.visible = true
 	_layout()
+	# And once more when the label has taken its width: a question long enough
+	# to wrap only knows its height then.
+	_relayout_next_frame()
 
 func stop_asking() -> void:
 	if not _asking.visible:
@@ -3165,6 +3168,15 @@ func _layout() -> void:
 			_question.get_theme_font_size("font_size")
 		).x
 		var room_for_text := maxf(safe.size.x - 40.0 - 24.0, 120.0)
+		# Wrapped only when it has to be. A wrapping label answers "how tall are
+		# you?" from the width it had last, and before the first question that
+		# is no width at all: one letter a line, a panel taller than the screen,
+		# and the cross and the tick off the top of it until something else
+		# happened to lay the screen out again.
+		_question.autowrap_mode = (
+			TextServer.AUTOWRAP_WORD_SMART if ceilf(line) + 2.0 > room_for_text
+			else TextServer.AUTOWRAP_OFF
+		)
 		_question.custom_minimum_size.x = minf(ceilf(line) + 2.0, room_for_text)
 		_question.size = Vector2(_question.custom_minimum_size.x, 0.0)
 		_asking.size = Vector2.ZERO
