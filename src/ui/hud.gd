@@ -31,6 +31,12 @@ const OFFER_IDLE := 45.0
 ## The purse: a coin, a gap, and four digits at font 26.
 const PURSE_WIDTH := 132.0
 const MARGIN := 26.0
+## The plus and the minus of the building controls.
+const SIGN_SIZE := 64
+## How faint a picture goes when it is not the one chosen, or cannot be paid for.
+## At 0.45 over a bright meadow the names under them could not be read, and what
+## a child is saving up for is exactly what they want to look at.
+const RESTING := 0.68
 
 signal camera_dragged(delta: Vector2)
 signal camera_zoomed(amount: float)
@@ -353,6 +359,7 @@ var _shop_note: Label
 var _shop_rows: Dictionary = {}
 
 func _init() -> void:
+	UiLook.dress()
 	var pad := CameraPad.new()
 	_pad = pad
 	pad.name = "CameraPad"
@@ -491,13 +498,17 @@ func _init() -> void:
 	# Kept as a second way in, for a child who has not discovered that tapping
 	# the ghost works, and for a thumb already resting in that corner.
 	_place_button = _button("+", Color(0.48, 0.88, 0.52))
+	# As big as the drawn faces beside them. At the size of a word the two signs
+	# were specks in the middle of a thumb-sized button.
+	_place_button.add_theme_font_size_override("font_size", SIGN_SIZE)
 	_place_button.pressed.connect(func() -> void: build_place.emit())
 	_place_button.visible = false
 	add_child(_place_button)
 
 	# Taking things down is as important as putting them up. A child who cannot
 	# undo a misplaced wall stops experimenting, and experimenting is the game.
-	_remove_button = _button("-", Color(0.96, 0.56, 0.46))
+	_remove_button = _button("−", Color(0.96, 0.56, 0.46))
+	_remove_button.add_theme_font_size_override("font_size", SIGN_SIZE)
 	# Held, not tapped: one press takes down a whole piece with all that stands
 	# on it, and a toddler's finger finds this button as readily as any.
 	_hold(_remove_button, func() -> void: build_remove.emit())
@@ -1388,7 +1399,7 @@ func _build_shop() -> PanelContainer:
 	panel.visible = false
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
+	column.add_theme_constant_override("separation", 6)
 	panel.add_child(column)
 
 	# The shop's name and, beside it, what is in the purse. The coin count
@@ -1467,7 +1478,7 @@ func _build_shop() -> PanelContainer:
 			stack.add_child(icon)
 
 		var price := Label.new()
-		price.add_theme_font_size_override("font_size", 19)
+		price.add_theme_font_size_override("font_size", 22)
 		price.add_theme_color_override("font_color", Color(1.0, 0.90, 0.52))
 		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		price.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1478,12 +1489,13 @@ func _build_shop() -> PanelContainer:
 	# What the chosen thing is, under the shelf: its name, and one line saying
 	# what it is for. Empty until a child taps something.
 	_shop_name = Label.new()
-	_shop_name.add_theme_font_size_override("font_size", 21)
+	_shop_name.add_theme_font_size_override("font_size", 25)
 	_shop_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_shop_name)
 
 	_shop_note = Label.new()
-	_shop_note.add_theme_font_size_override("font_size", 15)
+	# It was fifteen, which is seven and a half dp on a phone.
+	_shop_note.add_theme_font_size_override("font_size", 20)
 	_shop_note.add_theme_color_override("font_color", Color(0.74, 0.78, 0.84))
 	_shop_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_shop_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1493,9 +1505,11 @@ func _build_shop() -> PanelContainer:
 	# The one thing here that spends coins, with the price on its face. Hidden
 	# until a child has chosen something, so nothing can be bought by a tap
 	# that was asking a question.
-	_shop_buy_button = _button("", Color(1.0, 0.90, 0.52))
+	_shop_buy_button = _button("", Color(1.0, 0.96, 0.84))
 	_shop_buy_button.custom_minimum_size = Vector2(BUTTON * 3.0, BUTTON * 0.7)
-	_shop_buy_button.add_theme_font_size_override("font_size", 20)
+	_shop_buy_button.add_theme_font_size_override("font_size", 24)
+	# The way forward is the colour of the tick; the way out beside it is not.
+	UiLook.colour(_shop_buy_button, UiLook.YES)
 	_shop_buy_button.visible = false
 	# A second one may always be bought: what a child pays for is the thing,
 	# not the right to have one, and the shop refuses only when they have as
@@ -1524,7 +1538,7 @@ func _build_shop() -> PanelContainer:
 
 	var close := _button(Text.of("ui_back"), Color(0.90, 0.93, 0.97))
 	close.custom_minimum_size = Vector2(BUTTON * 4.6, BUTTON * 0.62)
-	close.add_theme_font_size_override("font_size", 18)
+	close.add_theme_font_size_override("font_size", 22)
 	close.pressed.connect(func() -> void: shop_toggled.emit())
 	column.add_child(close)
 	return panel
@@ -1600,7 +1614,9 @@ func _shop_mark_chosen() -> void:
 		var picked: bool = item == _shop_chosen
 		tile.add_theme_constant_override("outline_size", 2 if picked else 0)
 		var mark := StyleBoxFlat.new()
-		mark.bg_color = Color(1.0, 0.90, 0.52, 0.18) if picked else Color(1.0, 1.0, 1.0, 0.06)
+		# Light enough that the dark parts of a picture show: the bicycle's tyres and
+		# the handles of the shears were drawn on a tile as dark as they are.
+		mark.bg_color = Color(1.0, 0.90, 0.52, 0.18) if picked else Color(1.0, 1.0, 1.0, 0.17)
 		mark.set_corner_radius_all(12)
 		if picked:
 			mark.border_color = Color(1.0, 0.90, 0.52, 0.85)
@@ -1621,7 +1637,7 @@ func set_carried_for_sale(item: StringName, many: int) -> void:
 	# lit, and a tap on it was refused with nothing said.
 	if _shop.visible and _shop_rows.has(item):
 		var row: Button = _shop_rows[item]["button"]
-		row.modulate = Color.WHITE if many > 0 else Color(1.0, 1.0, 1.0, 0.45)
+		row.modulate = Color.WHITE if many > 0 else Color(1.0, 1.0, 1.0, RESTING)
 		_refresh_shop_buy()
 
 func set_shop_open(open: bool, coins: int, owned: Dictionary) -> void:
@@ -1653,7 +1669,7 @@ func set_shop_open(open: bool, coins: int, owned: Dictionary) -> void:
 			if ShopStock.pays_for(item) > 0:
 				price_label.text = "+%d ●" % ShopStock.pays_for(item)
 				price_label.add_theme_color_override("font_color", Color(0.62, 0.92, 0.66))
-				row.modulate = Color.WHITE if _shop_carried.get(item, 0) > 0 else Color(1.0, 1.0, 1.0, 0.45)
+				row.modulate = Color.WHITE if _shop_carried.get(item, 0) > 0 else Color(1.0, 1.0, 1.0, RESTING)
 				continue
 			var price := ShopStock.price(item)
 			var many := int(owned.get(item, 0))
@@ -1670,7 +1686,7 @@ func set_shop_open(open: bool, coins: int, owned: Dictionary) -> void:
 			# ended in a refusal.
 			row.modulate = (
 				Color.WHITE if coins >= price and many < ShopStock.limit(item)
-				else Color(1.0, 1.0, 1.0, 0.45)
+				else Color(1.0, 1.0, 1.0, RESTING)
 			)
 			# Never disabled. A bought thing still has to answer "what is this"
 			# when a child taps it — that was the whole point of the words —
@@ -1818,7 +1834,7 @@ func _build_cafe_menu() -> PanelContainer:
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		stack.add_child(icon)
 		var price := Label.new()
-		price.add_theme_font_size_override("font_size", 19)
+		price.add_theme_font_size_override("font_size", 22)
 		price.add_theme_color_override("font_color", Color(1.0, 0.90, 0.52))
 		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		price.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2215,7 +2231,7 @@ func _show_group(group: StringName) -> void:
 	_material_button.visible = group == &"walls"
 	for i in _tabs.get_child_count():
 		(_tabs.get_child(i) as Button).modulate = (
-			Color.WHITE if BUILD_GROUPS[i]["id"] == group else Color(1.0, 1.0, 1.0, 0.5)
+			Color.WHITE if BUILD_GROUPS[i]["id"] == group else Color(1.0, 1.0, 1.0, RESTING)
 		)
 	build_tab.emit(group)
 	_layout()
@@ -2299,10 +2315,10 @@ func _build_asking() -> void:
 	answers.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(answers)
 
-	answers.add_child(_answer_button("✗", Color(0.92, 0.36, 0.32), func() -> void:
+	answers.add_child(_answer_button(ActionIcon.Kind.CLOSE, UiLook.NO, func() -> void:
 		stop_asking()
 		refused.emit()))
-	answers.add_child(_answer_button("✓", Color(0.42, 0.82, 0.46), func() -> void:
+	answers.add_child(_answer_button(ActionIcon.Kind.TICK, UiLook.YES, func() -> void:
 		stop_asking()
 		confirmed.emit()))
 
@@ -2362,16 +2378,19 @@ func hide_mic_refused() -> void:
 func is_mic_refused_shown() -> bool:
 	return _mic_notice.visible
 
-func _answer_button(face: String, colour: Color, pressed: Callable) -> Button:
+func _answer_button(face: ActionIcon.Kind, ground: Color, pressed: Callable) -> Button:
 	var button := Button.new()
-	button.text = face
+	# Drawn, white on the answer's own colour, as the first-run tick is. They were
+	# two thin characters out of the font on two black slabs.
+	var icon := ActionIcon.new(face)
+	icon.tint = Color.WHITE
+	icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	button.add_child(icon)
+	UiLook.colour(button, ground)
 	# The cross and the tick under every question, the ones a small finger is
 	# asked to choose between: nine millimetres tall.
 	button.custom_minimum_size = Vector2(BUTTON * 1.5, CHILD_TARGET)
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 40)
-	button.add_theme_color_override("font_color", colour)
-	button.add_theme_color_override("font_hover_color", colour.lightened(0.2))
 	button.pressed.connect(pressed)
 	return button
 
@@ -2507,7 +2526,7 @@ func _on_fly_landed(item: StringName, _at: Vector2) -> void:
 func set_build_state(kind: StringName, valid: bool, reason: String) -> void:
 	for other in _palette_buttons:
 		var button: Button = _palette_buttons[other]
-		button.modulate = Color.WHITE if other == kind else Color(1.0, 1.0, 1.0, 0.45)
+		button.modulate = Color.WHITE if other == kind else Color(1.0, 1.0, 1.0, RESTING)
 	_place_button.disabled = not valid
 	_place_button.modulate = Color.WHITE if valid else Color(1.0, 1.0, 1.0, 0.4)
 	var name := (
