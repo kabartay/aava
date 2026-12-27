@@ -57,6 +57,10 @@ const AIM_LAMBDA := 14.0
 ## ordinary FOLLOW_LAMBDA, since there is no wall to render through in that
 ## direction — only snapping in needs to be this quick.
 const RETRACT_LAMBDA := 45.0
+## How near its shortened length, in metres, the camera has to be to count as in.
+## Wider than the lag it carries behind a running child, or a run would keep it
+## on the quick easing for good.
+const RETRACTED_WITHIN := 0.25
 
 const FOV_WALK := 66.0
 const FOV_RUN := 74.0
@@ -84,6 +88,7 @@ var _tip: Node3D
 var _aim := Vector3.ZERO
 var _player: Player
 var _tip_distance := ARM_LENGTH
+var _retracting := false
 
 func _init(player: Player) -> void:
 	_player = player
@@ -352,11 +357,30 @@ func _process(delta: float) -> void:
 	# Fast in, slow out: if the arm just pulled closer — a wall or a hillside —
 	# the camera catches up quickly rather than lingering for a few frames on
 	# the wrong side of what it just found.
-	var tip_distance := _arm.global_position.distance_to(_tip.global_position)
-	var retracting := tip_distance < _tip_distance - 0.001
+	#
+	# And quick until it is there. The arm moves on the physics tick and this runs
+	# on the drawn frame, so on a 120 Hz phone the tick's change was seen on one
+	# frame in two or fewer: the camera started in quickly, went back to the slow
+	# easing on the next frame, and spent a seventh of a second inside the wall.
+	#
+	# The tip is carried to where the child is drawn. It hangs from the body, and
+	# the body moves sixty times a second: chased as it stood, the camera stepped
+	# forward on every other frame of a faster screen while the child it was
+	# looking at moved on all of them.
+	var drawn_ahead := anchor - _player.global_position
+	var shoulder := _arm.global_position + drawn_ahead
+	var tip := _tip.global_position + drawn_ahead
+	var tip_distance := shoulder.distance_to(tip)
+	if tip_distance < _tip_distance - 0.001:
+		_retracting = true
+	elif (
+		tip_distance > _tip_distance + 0.001
+		or shoulder.distance_to(camera.global_position) <= tip_distance + RETRACTED_WITHIN
+	):
+		_retracting = false
 	_tip_distance = tip_distance
-	var follow := 1.0 - exp(-(RETRACT_LAMBDA if retracting else FOLLOW_LAMBDA) * delta)
-	camera.global_position = camera.global_position.lerp(_tip.global_position, follow)
+	var follow := 1.0 - exp(-(RETRACT_LAMBDA if _retracting else FOLLOW_LAMBDA) * delta)
+	camera.global_position = camera.global_position.lerp(tip, follow)
 
 	var aim_target := anchor + Vector3.UP * (AIM_HEIGHT + _eye_lift)
 	_aim = _aim.lerp(aim_target, 1.0 - exp(-AIM_LAMBDA * delta))
