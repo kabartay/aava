@@ -2122,6 +2122,10 @@ func _relayout_next_frame() -> void:
 func _open_together() -> void:
 	_menu.visible = false
 	together_opened.emit()
+	# Over the top row and the map, as the settings and the shop are. Those
+	# buttons are added after this panel, so the one that opened it was drawn
+	# across the panel's corner and took the taps meant for it.
+	together.move_to_front()
 	_layout()
 
 ## Android's back button: put away the panel that is on top, and say whether
