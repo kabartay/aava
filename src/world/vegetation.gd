@@ -94,7 +94,11 @@ void vertex() {
 void fragment() {
 	// Vertex colours are authored as sRGB, which is how they were chosen, so
 	// they have to be linearised here or every plant comes out washed out.
-	ALBEDO = pow(COLOR.rgb, vec3(2.2));
+	//
+	// Except on the OpenGL fallback (a phone without Vulkan), which works in
+	// sRGB throughout: linearised there, the whole forest was drawn black. The
+	// engine's own vertex_color_is_srgb makes the same exception.
+	ALBEDO = OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb, vec3(2.2));
 	ROUGHNESS = 0.92;
 }
 """

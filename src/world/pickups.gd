@@ -65,10 +65,13 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = pow(tint, vec3(2.2));
+	// `source_color` has already made the tint linear. Raising it to 2.2 here as
+	// well did it twice, and every stick and cone lay in the grass far darker
+	// than the colour it was given.
+	ALBEDO = tint;
 	// A slow pulse of self-illumination. Not a glow so much as a hint that this
 	// object is different from the scenery around it.
-	EMISSION = pow(tint, vec3(2.2)) * (0.10 + 0.22 * glint);
+	EMISSION = tint * (0.10 + 0.22 * glint);
 	ROUGHNESS = 0.75;
 }
 """
