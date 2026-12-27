@@ -1656,7 +1656,7 @@ func _process(delta: float) -> void:
 	_autosave -= delta
 	if _autosave <= 0.0:
 		_autosave = AUTOSAVE_SECONDS
-		_write_save()
+		_write_save_later()
 
 func _on_collected(kind: StringName, _at: Vector3) -> void:
 	inventory.add(kind, 1)
@@ -4695,6 +4695,7 @@ func _turn_the_day() -> void:
 	hud.set_task(_task_line())
 
 func _exit_tree() -> void:
+	SaveGame.finish_writes()
 	# The clock is not left stopped by a scene that goes in the middle of a resume.
 	if _resume_hush_frames > 0:
 		Engine.time_scale = _resume_time_scale
@@ -4712,6 +4713,17 @@ func _silence_every_player() -> void:
 				(found as AudioStreamPlayer).stop()
 			elif found is AudioStreamPlayer3D:
 				(found as AudioStreamPlayer3D).stop()
+
+## The autosave: what `_write_save` writes, on a worker, so that a big valley is
+## not a stutter every twenty seconds. Everything else that saves waits for the
+## disk, because the game may be gone the moment after.
+func _write_save_later() -> void:
+	if player == null or world == null or not _may_save or not _world_ready:
+		return
+	journal.depart()
+	SaveGame.write_later(_save_data(), profiles.current_save_path())
+	if not _visiting:
+		SaveGame.write_later(_world_data(), profiles.current_world_path())
 
 func _write_save() -> void:
 	if player == null or world == null or not _may_save or not _world_ready:

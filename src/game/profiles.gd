@@ -226,6 +226,8 @@ func add_player(name: String) -> bool:
 func remove_player(name: String) -> bool:
 	if not players.has(name):
 		return false
+	# An autosave still being written would put the file back after it went.
+	SaveGame.finish_writes()
 	players.erase(name)
 	if current_player == name:
 		current_player = players[0] if not players.is_empty() else ""
@@ -298,6 +300,8 @@ func rename_player(old_name: String, new_name: String) -> bool:
 ## Move every save of one child, and the copy beside it, from one name to
 ## another. Safe to run twice: it only moves what is still where it was.
 func _move_saves(old_name: String, new_name: String) -> void:
+	# Not while an autosave is still being written under the old name.
+	SaveGame.finish_writes()
 	for id in worlds:
 		var from := ProjectSettings.globalize_path(save_path_for(old_name, String(id)))
 		var to := ProjectSettings.globalize_path(save_path_for(new_name, String(id)))

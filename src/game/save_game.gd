@@ -20,7 +20,43 @@ const VERSION := 1
 ## `version` is stamped into the file: this file's own by default, or the
 ## caller's for a file with a shape of its own, like the player index.
 static func write(data: Dictionary, path := PATH, version := VERSION) -> bool:
+	finish_writes()
 	data["version"] = version
+	return _put(data, path)
+
+## `write()`, on a worker thread: for the autosave, which comes round every
+## twenty seconds in the middle of play. Turning a well-built valley into text
+## took 18 ms of one frame on a desktop, and a phone is several times slower,
+## which is a stutter as regular as a clock.
+##
+## The data is copied before this returns, so the game may go on changing its
+## own. Anything that must be on the disk before the next line runs (the game
+## being put away, a child handing the phone over) uses `write()`, which waits
+## for these first, as every read and every file moved does.
+static func write_later(data: Dictionary, path := PATH, version := VERSION) -> void:
+	_finish(path)
+	var copy := data.duplicate(true)
+	copy["version"] = version
+	_writing[path] = WorkerThreadPool.add_task(_put.bind(copy, path), false, "aava autosave")
+
+## The tasks writing now, by the path each writes to. Touched by the main thread
+## alone.
+static var _writing: Dictionary = {}
+
+static func _finish(path: String) -> void:
+	if _writing.has(path):
+		WorkerThreadPool.wait_for_task_completion(_writing[path])
+		_writing.erase(path)
+
+## Wait for every write still going. Cheap when there is none, which is nearly
+## always.
+static func finish_writes() -> void:
+	for path: String in _writing.keys():
+		_finish(path)
+
+## Put one whole save on the disk. Runs on a worker for `write_later`, so it
+## touches nothing but what it is handed.
+static func _put(data: Dictionary, path: String) -> bool:
 	# The folder may not exist yet on a first run with profiles.
 	var folder := path.get_base_dir()
 	if not folder.is_empty() and not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(folder)):
@@ -114,6 +150,7 @@ static func read(path := PATH) -> Dictionary:
 ## same fallback to `.previous` and the same setting aside, so the list of
 ## children is as hard to lose as a child's valley.
 static func read_versioned(path: String, version: int) -> Dictionary:
+	finish_writes()
 	var previous := path + ".previous"
 	if not FileAccess.file_exists(path):
 		# Killed between the two renames in `write()`: the save is only
@@ -163,6 +200,7 @@ static func _read_whole(path: String, version := VERSION) -> Dictionary:
 ##
 ## Returns where it was put, or an empty string if it could not be moved.
 static func set_aside(path: String) -> String:
+	finish_writes()
 	var kept := path + ".unreadable"
 	var n := 1
 	while FileAccess.file_exists(kept):
@@ -186,6 +224,7 @@ static func set_aside(path: String) -> String:
 ## numbered file and never overwrites an earlier one, so a second reset cannot
 ## replace the kept valley with the empty one.
 static func keep_copy(path: String, label := "before-reset") -> String:
+	finish_writes()
 	if not FileAccess.file_exists(path):
 		return ""
 	var kept := "%s.%s" % [path, label]

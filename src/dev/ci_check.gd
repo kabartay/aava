@@ -5167,7 +5167,7 @@ func _check_an_unreadable_save_is_kept() -> void:
 	)
 
 	var code := _code_only(FileAccess.get_file_as_string("res://src/game/save_game.gd"))
-	var writing := code.substr(code.find("static func write("))
+	var writing := code.substr(code.find("static func _put("))
 	writing = writing.substr(0, writing.find("\nstatic func ", 1))
 	_expect(
 		writing.find("get_error()") >= 0 and writing.find("get_error()") < writing.find("rename("),
