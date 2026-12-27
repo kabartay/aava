@@ -681,6 +681,7 @@ func _initialize() -> void:
 	_check_football_kick_edges_d08()
 
 	_check_mesh_stamp_d06()
+	await _check_the_december_review_holds()
 	if _failures > 0:
 		printerr("FAILED: %d check(s)" % _failures)
 		quit(1)
@@ -38055,3 +38056,146 @@ func _check_a_child_running_onto_a_tower_seat_stops_in_it_d05() -> void:
 	_expect(stopped == ship.seats().size(), "every ship seat has a back that stops a runner (%d)" % stopped)
 	ship.queue_free()
 
+## The fixes of the December review, each held by what it was measured with.
+func _check_the_december_review_holds() -> void:
+	# The first question ever asked, on a phone, before anything else has laid the
+	# screen out: it was 944 px tall on a 720 px screen, its answers off the top.
+	var window := get_root()
+	var was_size := window.size
+	var was_scale := window.content_scale_size
+	window.size = Vector2i(1600, 720)
+	window.content_scale_size = Vector2i(1600, 720)
+	var hud := Hud.new()
+	window.add_child(hud)
+	await process_frame
+	hud.ask(Text.format("ask_buy_ride", [10]))
+	_expect(hud._asking.size.y < 360.0, "the first question asked is a panel, not a column (%.0f px tall)" % hud._asking.size.y)
+	await process_frame
+	await process_frame
+	var screen := Rect2(Vector2.ZERO, Vector2(1600.0, 720.0))
+	var answers := hud._asking.find_children("*", "Button", true, false)
+	_expect(answers.size() == 2, "a question has two answers")
+	for answer: Button in answers:
+		_expect(screen.encloses(answer.get_global_rect()), "an answer is on the screen (%s)" % str(answer.get_global_rect()))
+	hud.stop_asking()
+	hud._open_together()
+	_expect(
+		hud.together.get_index() > hud._together_button.get_index(),
+		"play-together opens over the top row of buttons"
+	)
+	hud.queue_free()
+	await process_frame
+	window.size = was_size
+	window.content_scale_size = was_scale
+
+	_expect(not Pickups.SHADER.contains("pow(tint"), "a pickup's colour is made linear once, by source_color")
+	_expect(Vegetation.WIND_SHADER.contains("OUTPUT_IS_SRGB"), "the forest is not linearised on the OpenGL fallback")
+
+	# The far country's normals, worked out on the worker, are the engine's own.
+	var field := HeightField.new(20260903)
+	var far := DistantLand.new(field)
+	far._bake(Vector3(120.0, 0.0, 80.0))
+	var baked := far._baked
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = baked["vertices"]
+	arrays[Mesh.ARRAY_INDEX] = baked["indices"]
+	var plain := ArrayMesh.new()
+	plain.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var tool := SurfaceTool.new()
+	tool.create_from(plain, 0)
+	tool.generate_normals()
+	var theirs := tool.commit_to_arrays()
+	var by_place := {}
+	var their_places: PackedVector3Array = theirs[Mesh.ARRAY_VERTEX]
+	var their_normals: PackedVector3Array = theirs[Mesh.ARRAY_NORMAL]
+	for i in their_places.size():
+		by_place[their_places[i]] = their_normals[i]
+	var worst := 0.0
+	var ours: PackedVector3Array = baked["normals"]
+	var our_places: PackedVector3Array = baked["vertices"]
+	for i in our_places.size():
+		worst = maxf(worst, ours[i].distance_to(by_place.get(our_places[i], Vector3.INF)))
+	_expect(worst < 0.01, "the far country is lit as SurfaceTool would light it (worst difference %.4f)" % worst)
+	far.free()
+
+	# The trees a worker hands back are the ones the axe would find, before and
+	# after one is felled.
+	var forest := Vegetation.new(field, 20260903)
+	forest.felled = Felled.new()
+	var wooded := Vector2i.ZERO
+	var trees: Array[Vector3] = []
+	for x in 12:
+		for z in 12:
+			var found := forest._trees_in(Vector2i(x - 6, z - 6))
+			if found.size() > trees.size():
+				trees = found
+				wooded = Vector2i(x - 6, z - 6)
+	var tile := VegetationTile.bake(field, wooded, Vegetation.TILE_SIZE, 20260903, forest.felled, false)
+	_expect(trees.size() > 2 and tile["trunks"] == trees, "a baked tile names the trees the axe finds (%d)" % trees.size())
+	forest._remember_trees(wooded, tile["trunks"], tile["trunk_radii"])
+	var cut := trees[1]
+	forest.felled.fell(cut)
+	forest.rebuild_around(cut)
+	var left := forest._trees_in(wooded)
+	_expect(left.size() == trees.size() - 1 and not left.has(cut), "a felled tree leaves the remembered ones, and only it")
+	_expect(forest._radius_cache[wooded].size() == left.size(), "and its girth goes with it")
+	forest._tree_cache.clear()
+	forest._radius_cache.clear()
+	_expect(forest._trees_in(wooded) == left, "which is what the forest made afresh says too")
+	forest.free()
+
+	# The autosave: on the disk by the time anything reads it, and a copy, so what
+	# the game does next is not in it.
+	var path := "user://check-later.json"
+	var valley := {"structures": [{"kind": "wall"}]}
+	SaveGame.write_later(valley, path)
+	(valley["structures"] as Array).clear()
+	var back := SaveGame.read(path)
+	_expect((back.get("structures", []) as Array).size() == 1, "an autosave written on a worker is read back whole")
+	SaveGame.write_later({"n": 1}, path)
+	SaveGame.write({"n": 2}, path)
+	_expect(SaveGame.as_int(SaveGame.read(path).get("n")) == 2, "a save that waits lands after the autosave before it")
+	for leftover: String in [path, path + ".previous"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(leftover))
+	_expect(
+		_main_function(_code_only(FileAccess.get_file_as_string("res://src/main.gd")), "func _exit_tree(").contains("SaveGame.finish_writes()"),
+		"and the game waits for it on the way out"
+	)
+
+	# On a screen faster than the physics, a wall found on one frame is still being
+	# come in from on the next.
+	var player := Player.new()
+	get_root().add_child(player)
+	var rig := CameraRig.new(player)
+	player.add_child(rig)
+	player.set_physics_process(false)
+	rig.set_process(false)
+	rig._arm.set_physics_process_internal(false)
+	rig._tip.position.z = 5.4
+	for _i in 200:
+		rig._process(1.0 / 120.0)
+	rig._tip.position.z = 1.5
+	for _i in 8:
+		rig._process(1.0 / 120.0)
+	var out := rig._arm.global_position.distance_to(rig.camera.global_position)
+	_expect(out < 2.0, "eight frames of a 120 Hz screen bring the camera in from a wall (%.2f m, arm 1.5)" % out)
+	player.queue_free()
+	await process_frame
+
+	# Resting, and waking on the touch itself.
+	var rate := Engine.max_fps
+	var rest := RestSaver.new()
+	var watched := [true]
+	rest.watched = func() -> bool: return watched[0]
+	rest._process(RestSaver.AFTER + 1.0)
+	_expect(not rest.is_resting(), "the screen is not slowed under a child on a ride")
+	watched[0] = false
+	rest._process(RestSaver.AFTER + 1.0)
+	_expect(rest.is_resting() and Engine.max_fps == RestSaver.RESTING_FPS, "a phone nobody touches is drawn less often")
+	rest._input(InputEventScreenTouch.new())
+	_expect(not rest.is_resting() and Engine.max_fps == rate, "and at its own rate again from the first touch")
+	rest.free()
+
+	var drink := _main_function(_code_only(FileAccess.get_file_as_string("res://src/main.gd")), "func _on_drink(")
+	_expect(drink.find("_refuse(") > 0 and drink.find("_refuse(") < drink.find("vitals.drink()"), "water is not drunk by a child it can do nothing for")

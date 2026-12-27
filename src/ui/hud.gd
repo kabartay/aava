@@ -3597,6 +3597,12 @@ func _layout() -> void:
 			_care_button.custom_minimum_size.x = care_room
 			_care_button.size = Vector2(care_room, _care_button.get_combined_minimum_size().y)
 		_care_button.position = Vector2(right_start, _storey_row.position.y)
+		# Not across undo, which stands one column further in than the carried
+		# things do. With a single row of pieces, on a screen as square as a
+		# tablet's, this row comes down to undo's height: the button then goes
+		# above it.
+		if _care_button.get_rect().intersects(_undo_button.get_rect()):
+			_care_button.position.y = _undo_button.position.y - _care_button.size.y - TOP_GAP
 		if _care_button.visible:
 			_shoot_button.position = Vector2(
 				view.x * 0.5 - row_width * 0.5 - TOP_GAP - _shoot_button.size.x,
