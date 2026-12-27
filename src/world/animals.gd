@@ -299,7 +299,25 @@ func _process(delta: float) -> void:
 	_tick(delta)
 	PerfLog.note("animals", stamp)
 
+## The bodies still to be made ahead of being needed, as [kind, coat].
+##
+## A body is lofted the first time an animal of that kind and coat appears, about
+## six milliseconds each on a desktop, and a new tile can want three in one
+## frame: twenty-four small freezes spread over a child's first walk. They are
+## made one a frame while the valley is still arriving, when nobody can tell.
+var _to_warm := _every_coat()
+
+static func _every_coat() -> Array:
+	var out := []
+	for variant in AnimalKinds.VARIANTS:
+		for kind in AnimalKinds.ALL:
+			out.append([kind, variant])
+	return out
+
 func _tick(delta: float) -> void:
+	if not _to_warm.is_empty():
+		var next: Array = _to_warm.pop_front()
+		AnimalKinds.build_node(next[0], next[1]).free()
 	var built := 0
 	while built < TILES_PER_FRAME and not _queue.is_empty():
 		_build_tile(_queue.pop_front())
