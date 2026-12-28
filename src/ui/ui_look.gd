@@ -36,8 +36,12 @@ static func dress() -> void:
 	var theme := ThemeDB.get_default_theme()
 	var face := slab(FACE, EDGE)
 	var held := slab(HELD, EDGE_HELD)
-	for state: String in ["normal", "hover", "focus"]:
+	for state: String in ["normal", "hover"]:
 		theme.set_stylebox(state, "Button", face)
+	# Focus is drawn over the state's own slab, so a filled one doubled the
+	# ground of a focused button. Nothing marks focus: a child taps, and the
+	# HUD's own buttons never take it.
+	theme.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	for state: String in ["pressed", "hover_pressed"]:
 		theme.set_stylebox(state, "Button", held)
 	theme.set_stylebox("disabled", "Button", slab(OFF, Color(1.0, 1.0, 1.0, 0.07)))
@@ -61,4 +65,7 @@ static func colour(button: Button, ground: Color) -> void:
 	var face := slab(ground, EDGE)
 	button.add_theme_stylebox_override("normal", face)
 	button.add_theme_stylebox_override("hover", face)
-	button.add_theme_stylebox_override("pressed", slab(ground.lightened(0.22), EDGE_HELD))
+	var held := slab(ground.lightened(0.22), EDGE_HELD)
+	button.add_theme_stylebox_override("pressed", held)
+	# Or a press under a mouse showed the theme's grey slab, not this colour lit.
+	button.add_theme_stylebox_override("hover_pressed", held)
